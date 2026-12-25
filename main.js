@@ -34,16 +34,27 @@ $('gauge').innerHTML=marks+'<circle id="pin" r="5" fill="#ffce37"/>'
 let current=readRoute()
 sound.setRoute(current.id)
 let train=readTrain(),leap=-1,building=false,showEngine=false
-let waveUntil=0,jump=-1,approach='',assisted=true,birdType=0,poops=0,beardUntil=0,brakeTap=false
+let waveUntil=0,jump=-1,approach='',assisted=true,birdType=0,poops=0,beardUntil=0
 const unlock=sound.unlock
 let muted=false,paused=false,drive=false,brake=false,mode=0,s=0,v=0,t=0,leg=0,score=0,penalty=0,dwell=0,flight=-1,scared=0,splat=false,nextBird=11,tip='',until=0,bonus=0,install
 let say=(words,duration=2.7)=>{tip=words;until=t+duration}
 
-function release(){drive=brake=false;$('brake').classList.remove('active');$('power').classList.remove('active')}
+const deceleration=3.6, tapSeconds=.3
+const stoppingDistance=()=>v*v/(2*deceleration)
+const manualCue=()=>stoppingDistance()+Math.min(.55*v,12)
+let tapLeft=0,assistBoost=0
+function release(){drive=brake=false;tapLeft=assistBoost=0;$('brake').classList.remove('active');$('power').classList.remove('active')}
 function pedal(id,on){
  if(paused)return
- if(on){unlock();if(id==='brake'&&approach)brakeTap=true}
- if(id==='power')drive=on;else brake=on
+ if(on)unlock()
+ if(id==='power'){
+  if(on&&!drive&&!brake)tapLeft=0
+  drive=on
+ }else{
+  // Count short touches even if down and up both arrive between frames.
+  if(on&&!brake&&v>0&&jump<0)tapLeft=tapSeconds
+  brake=on
+ }
  $(id).classList.toggle('active',on)
 }
 for(let id of ['power','brake']){
@@ -110,7 +121,7 @@ $('levels').onclick=showLevels
 function resume(){if(leg>=3){reset();return}paused=false;$('overlay').hidden=true;$('hud').inert=false;unlock()}
 function reset(){
  showEngine=false
- leg=s=v=score=t=penalty=dwell=mode=scared=until=bonus=0;flight=-1;nextBird=11;splat=false;approach='';jump=leap=-1;poops=beardUntil=waveUntil=0;brakeTap=false;resume()
+ leg=s=v=score=t=penalty=dwell=mode=scared=until=bonus=0;flight=-1;nextBird=11;splat=false;approach='';jump=leap=-1;poops=beardUntil=waveUntil=0;resume()
 }
 function modal(title,body,buttons){
  paused=true;release();sound.pause();$('hud').inert=true;$('overlay').hidden=false
@@ -123,7 +134,7 @@ let installHelp='<p><b>Install on iPad</b><br>In Safari, tap Share → Add to Ho
 function installBtns(){return install?[['Install Alpine Rail',async()=>{await install.prompt();install=null;resume()}]]:[]}
 window.addEventListener('beforeinstallprompt',e=>{install=e})
 $('pause').onclick=()=>modal('Paused','<p>'+score+' points · Stop '+(leg+1)+' of 3 · '+stops[leg].name+'</p>',[['Resume',resume],['Choose a level',showLevels],['Station help · '+(assisted?'On':'Off'),e=>{
- assisted=!assisted;approach='';brakeTap=false
+ assisted=!assisted;approach=''
  e.target.textContent='Station help · '+(assisted?'On':'Off')
  }],['Music · '+(sound.music?'On':'Off'),e=>{e.target.textContent='Music · '+(sound.toggleMusic()?'On':'Off')}],['How to play',$('help').onclick],...installBtns(),['Restart route',reset]])
 $('help').onclick=()=>modal('How to play','<ul><li>Tap <b>Levels</b> (L) to choose a ride. Picking a different level starts a new trip with your train.</li><li>Tap <b>Build a train</b> (T). Pick an engine, add cars, paint the caboose and choose a horn. Tap Drive to save. Try <b>Jump</b> (J) for a rainbow leap.</li><li>Hold <b>Power</b> (W or ↑) to accelerate. Release to coast.</li><li>Let go of yellow at the station call. Tap the glowing <b>red brake</b>. Uncle Rob helps you stop, even if you miss it!</li><li>At 110 km/h the train bounces off the rails and hops back on. Watch for the flying suitcases!</li><li>Honk for a wave from the teddy bear! Call the <b>Bird</b> (B). Honk (H) before it poops, or enjoy the splat!</li><li>Pause to change music or switch off station help for manual stops. In manual mode hold Brake (S, ↓ or Space) to stop within 15 m. C switches views. M toggles sound.</li></ul>'+installHelp,[['Let’s go!',resume],...installBtns()])
@@ -146,7 +157,7 @@ window.onblur=release
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&!paused)$('pause').click()})
 function arrival(dist){
  bonus=Math.max(0,100-Math.round(Math.abs(dist)*3+penalty))
- score+=bonus;dwell=3.6;release();splat=false;approach='';brakeTap=false
+ score+=bonus;dwell=3.6;release();splat=false;approach=''
  sound.say(leg===2?'win':'nice')
 }
 function move(dt){
@@ -163,33 +174,49 @@ function move(dt){
   return
  }
  // Coast for the spoken warning, then leave time for a little driver to react.
- const brakingDistance=v*v/4.6
+ const brakingDistance=v*v/(2*3.1)
+ const pressed=brake||tapLeft>0
+ const brakeTime=brake?dt:Math.min(dt,tapLeft)
+ tapLeft=Math.max(0,tapLeft-dt)
  // Reserve enough track for the 110 km/h bounce and a full warning after landing.
- const roomToBounce=drive&&v>26&&distance>240+(110/3.6-v)*24
+ const roomToBounce=drive&&!pressed&&v>26&&distance>240+(110/3.6-v)*24
  if(!approach&&v>0&&distance<=brakingDistance+7.6*v&&!roomToBounce){
   approach='coast';sound.say('ahead')
  }
- if(approach==='coast'&&distance<=(assisted?brakingDistance+4*v:v*v/5.1+Math.min(.6*v,12))){
+ if(approach==='coast'&&distance<=(assisted?brakingDistance+4*v:manualCue())){
   approach='red';sound.say('red')
  }
  if(assisted&&approach){
-  if(brake||brakeTap||distance<=brakingDistance+.55*v)approach='stopping'
+  if(approach!=='stopping'&&(pressed||distance<=brakingDistance+.55*v)){
+   approach='stopping'
+   // Give the tap an immediate bite, capped at 10% of speed for slow approaches.
+   assistBoost=pressed?Math.min(tapSeconds,.1*v/deceleration):0
+  }
   if(approach==='stopping'){
-   // Fit a constant deceleration to the remaining distance, even for an early tap.
+   // Fit the rest of the stop to the platform, even after an early tap.
    const duration=2*distance/v
    if(duration<=dt||distance<.08){v=0;s=stops[leg].s;return}
-   let next=v*(1-dt/duration)
+   const boost=Math.min(assistBoost,dt)
+   assistBoost-=boost
+   const next=v-v*dt/duration-Math.max(0,deceleration-v/duration)*boost
    s+=(next+v)*dt/2;v=next;return
   }
   s+=v*dt;return
  }
- v=Math.min(110/3.6,Math.max(0,v+dt*(brake?-2.55:drive?2.42-v*.038:-.075-v*.004)))
+ if(pressed){
+  const next=Math.max(0,v-deceleration*brakeTime)
+  s+=(v+next)*.5*Math.min(brakeTime,v/deceleration)+next*(dt-brakeTime)
+  v=next
+  if(!v)tapLeft=0
+ }else{
+  v=Math.min(110/3.6,Math.max(0,v+dt*(drive?2.42-v*.038:-.075-v*.004)))
+  s+=v*dt
+ }
  if(v===0||distance>brakingDistance+9*v)approach=''
  if(v*3.6>=110){
   jump=0;leap=-1;mode=0;flight=-1;approach='';v=110/3.6
   sound.effect('boing');sound.say('whoa')
  }
- s+=v*dt
 }
 function update(dt){
  t+=dt
@@ -213,10 +240,10 @@ function update(dt){
  }else{
  move(dt)
  }
- let stop=stops[leg],d=stop.s-s,over=v*3.6>stop.limit+.5,slow=d<=v*v/5.1+Math.min(v*.58,12)&&v>.3
+ let stop=stops[leg],d=stop.s-s,over=v*3.6>stop.limit+.5,slow=d<=manualCue()&&v>.3
  if(over)penalty=Math.min(50,penalty+dt*2)
  if(d < -15){
- modal('Past the platform','<p>Brake a little earlier at '+stop.name+'. Let’s try the last 200 metres again!</p>',[['Retry approach',()=>{s=stop.s-200;v=16;until=0;approach='';brakeTap=false;resume()}],['Restart route',reset]])
+ modal('Past the platform','<p>Brake a little earlier at '+stop.name+'. Let’s try the last 200 metres again!</p>',[['Retry approach',()=>{s=stop.s-200;v=16;until=0;approach='';resume()}],['Restart route',reset]])
  return
  }
  if(!dwell&&Math.abs(d)<=15&&v===0)arrival(d)
@@ -234,6 +261,7 @@ function update(dt){
  $('rob').classList.toggle('messy',beardUntil>t)
  $('rob').classList.toggle('panic',jump>=0)
  const red=approach==='red'||(!assisted&&slow&&jump<0)
+ $('brake').classList.toggle('active',brake||tapLeft>0||assistBoost>0)
  $('brake').classList.toggle('glow',red)
  $('power').classList.toggle('dim',!!approach||dwell>0)
  const cue=dwell?'⭐ ⭐ ⭐':jump>=0?(jump<2.22?'Hold on!':'My sandwiches!'):approach==='stopping'?'Slowing down…':red?(assisted?'Tap Brake!':'Hold Brake!'):approach==='coast'?'Let go of yellow!':flight>=3.16&&flight<4.65&&!scared?['SPLAT!','Oops!','TRIPLE SPLAT!'][birdType]:v*3.6>100?'Bounce at 110!':''
@@ -250,7 +278,7 @@ function update(dt){
  let speed=Math.round(v*3.6),warning=over||red
  $('speed').textContent=speed;$('speed').style.color=warning?'#ff8063':'white'
  $('meter').setAttribute('d',arc(speed));let [cx,cy]=xy(speed,88);$('pin').setAttribute('cx',cx);$('pin').setAttribute('cy',cy)
- $('speech').textContent=dwell?'Nice stop! '+score+' points so far.':jump>=0?'My luggage is flying!':approach==='stopping'?'I’ll help you stop!':red?(assisted?'Tap the red brake!':'Hold the red brake!'):approach?'Station ahead!':over?'Slow down to '+stop.limit+' km/h!':until>t?tip:v===0?'Hold Power to get rolling!':d<60?'Easy now. Stop within 15 m.':brake?'Braking… '+Math.ceil(v*v/5.1)+' m to stop.':v*3.6>stop.limit-7?'Release Power to coast.':'Next up, '+stop.name+'!'
+ $('speech').textContent=dwell?'Nice stop! '+score+' points so far.':jump>=0?'My luggage is flying!':approach==='stopping'?'I’ll help you stop!':red?(assisted?'Tap the red brake!':'Hold the red brake!'):approach?'Station ahead!':(brake||tapLeft>0)&&v>0?'Braking… '+Math.ceil(stoppingDistance())+' m to stop.':over?'Slow down to '+stop.limit+' km/h!':until>t?tip:v===0?'Hold Power to get rolling!':d<60?'Easy now. Stop within 15 m.':v*3.6>stop.limit-7?'Release Power to coast.':'Next up, '+stop.name+'!'
 }
 let draw
 try{draw=createWorld($('world'),train)}catch(e){$('splash').textContent='This train needs WebGL 2. Try a recent version of Safari or Chrome.';throw e}

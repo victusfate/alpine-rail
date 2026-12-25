@@ -6,6 +6,32 @@ function fake(){return {style:{},children:[],classList:{toggle(){},remove(){}},s
 const storage=new Map()
 const env={localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,String(v))},readTrain:()=>null,sound:{setRoute(){},unlock(){},say(){},effect(){},pause(){},mix(){}},document:{getElementById:id=>dom[id]??=fake(),createElement:fake,addEventListener(){}},window:{addEventListener(){}},Audio:class{async play(){}pause(){}},console}
 vm.runInNewContext(world+'\n'+main+'\n'+`
+for(const fps of [8,30,60]){
+ reset()
+ v=20
+ pedal('brake',true);pedal('brake',false)
+ for(let i=0;i<Math.ceil(.3*fps);i++)update(1/fps)
+ if(Math.abs(v-18.92)>.02)throw Error('lost brake tap at '+fps)
+ pedal('brake',true)
+ for(let i=0;i<fps;i++)update(1/fps)
+ if(Math.abs(v-15.32)>.02)throw Error('held brake at '+fps)
+ release()
+ for(const speed of [2,12,20,29]){
+  reset();v=speed;s=stops[0].s-v*v/6.2-4*v
+  pedal('brake',true);pedal('brake',false)
+  for(let i=0;i<Math.ceil(.3*fps);i++)update(1/fps)
+  if(speed>=12&&v>speed-1.07)throw Error('weak station tap')
+  for(let i=0;i<fps*20&&!dwell;i++)update(1/fps)
+  if(!dwell||v!==0||s!==stops[0].s)throw Error('assisted station tap')
+  reset();assisted=false;v=speed;s=stops[0].s-speed*speed/7.2
+  pedal('brake',true)
+  for(let i=0;i<fps*10&&!dwell;i++)update(1/fps)
+  if(!dwell||v!==0||Math.abs(s-stops[0].s)>.001)throw Error('manual braking distance')
+  assisted=true
+ }
+ console.log('braking passed',fps)
+}
+
 for (let fps of [12,30,60]){
  reset()
  call()
@@ -19,7 +45,7 @@ for (let fps of [12,30,60]){
  for(let i=0;!paused&&i<240*fps;i++){
  let dist=stops[leg].s-s
  if(dwell>0)hold=false
- else if(dist<=v*v/5.1+.23*v&&v>0)hold=true
+ else if(dist<=stoppingDistance()+.23*v&&v>0)hold=true
  drive=!hold&&v*3.6<stops[leg].limit-3;brake=hold
  update(1/fps)
  }
@@ -35,7 +61,7 @@ for(current of routes){
   let hops=0,calls=0,red=0,previous='',warnedAt=-1
   for(let i=0;i<fps*235&&!paused;i++){
    drive=true
-   if(approach==='red'&&tap)brakeTap=true
+   if(approach==='red'&&tap){pedal('brake',true);pedal('brake',false)}
    update(1/fps)
    if(jump===0)hops++
    if(previous!==approach){
