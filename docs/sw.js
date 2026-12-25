@@ -1,5 +1,5 @@
-const cacheName='alpine-rail-625880cbb3a53518'
-const files=["./","index.html","app.webmanifest","rail.mp3","blast.mp3","rob.svg","icon-192.png","icon-512.png","touch.png","audio/ahead.mp3","audio/beard.mp3","audio/board.mp3","audio/boing.mp3","audio/diesel.mp3","audio/honk.mp3","audio/lunch.mp3","audio/nice.mp3","audio/plop.mp3","audio/poop.mp3","audio/red.mp3","audio/ride.mp3","audio/squawk.mp3","audio/steam.mp3","audio/track.mp3","audio/whoa.mp3","audio/win.mp3","inter.woff2","game.js"]
+const cacheName='alpine-rail-ac4b4b2eb44d4f28'
+const files=["./","index.html","app.webmanifest","rail.mp3","blast.mp3","rob.svg","icon-192.png","icon-512.png","touch.png","ride.jpg","island.jpg","canyon.jpg","orbit.jpg","frost.jpg","audio/ahead.mp3","audio/beard.mp3","audio/board.mp3","audio/boing.mp3","audio/canyon.mp3","audio/diesel.mp3","audio/frost.mp3","audio/honk.mp3","audio/island.mp3","audio/lunch.mp3","audio/nice.mp3","audio/orbit.mp3","audio/plop.mp3","audio/poop.mp3","audio/red.mp3","audio/ride.mp3","audio/squawk.mp3","audio/steam.mp3","audio/track.mp3","audio/whoa.mp3","audio/win.mp3","inter.woff2","game.js"]
 self.addEventListener('install',e=>e.waitUntil((async()=>{
  const cache=await caches.open(cacheName)
  await cache.addAll(files.map(f=>new Request(f,{cache:'reload'})))

@@ -1,10 +1,16 @@
+import {readRoute} from './levels'
 import {makeStock} from './stock'
 import * as T from 'three'
 const {sin,cos,PI,abs,min,max,pow,sqrt}=Math, tau=2*PI
 let seed=4
 const rand=()=> (seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296
 const pick=a=>a[Math.floor(rand()*a.length)]
-const X=s=>-38*cos(s/92)+17*sin(s/145)
+let route=readRoute(),theme=route.id
+export let stops=route.stops
+function X(s){
+ const [a,b,c,d]=route.bend
+ return -a*cos(s/b)+c*sin(s/d)
+}
 const advance=(s,d)=>s+d*cos(yaw(s+d*.5))
 const yaw=s=>-Math.atan((X(s+1)-X(s-1))/2)
 const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,flatShading:true})
@@ -115,7 +121,174 @@ function carriage(car){
  box(0,2.4,-8.46,2.67,2.98,.6,0x222d39)
  return b.mesh()
 }
+function cactus(b,x,y,z,h){
+ const c=pick([0x258656,0x167760,0x3b934b])
+ let w=h*.081
+ b.ring(x,y,z,w,h,w,c,8,.86)
+ b.ring(x,y+h,z,w*.86,w*.7,w*.86,c,8,.43)
+ for(let i of [-1,1]){
+  const f=y+h*(i<0?.39:.61),u=x+i*w*2.8
+  b.beam([x,f,z],[u,f+w*.45,z],w*1.23,c)
+  b.ring(u,f,z,w*.66,h*.28,w*.66,c,7,.91)
+  if(i>0)b.ring(u,f+h*.28,z,w*.63,w*.62,w*.63,0xff4473,6,.54)
+ }
+}
+function palm(b,x,y,z,h){
+ let lean=h*(rand()-.5)*.35,w=h*.035
+ b.beam([x,y,z],[x+lean,y+h,z],w*1.48,0x985531)
+ x+=lean;y+=h
+ for(let i=0;i<9;i++){
+  let a=i*tau/9,r=h*(.38+rand()*.19),c=pick([0x289e56,0x39aa43,0x4cbb54,0x12875a])
+  function p(k,d,v){return [x+r*(k*cos(a)-d*sin(a)),y+r*v,z+r*(k*sin(a)+d*cos(a))]}
+  const tip=p(1,0,i%2?-.17:-.41),mid=p(.48,0,.24),start=p(0,0,0)
+  for(const k of [-1,1]){
+   let edge=p(.44,k*.175,.105)
+   b.tri(start,edge,mid,c)
+   b.tri(tip,edge,mid,c)
+  }
+ }
+ for(const i of [-1,1])b.ring(x+i*w,y-w*2,z+w,w*1.15,w*1.9,w*1.12,0x673725,7,.65)
+}
+function mesa(b,x,z,h,r){
+ for(const [e,w,c] of [[0,1.37,0xa84d36],[.24,.97,0xdb6332],[.38,.92,0xac4435],[.79,.77,0xf69a4b],[.87,.74,0xb95137],[.98,.729,0xffb35a]]){
+  b.ring(x,-10+h*e,z,r*w,h*(e===0?.26:e===.38?.43:e===.98?.04:.156),r*w*.76,c,7,e===0?.68:e===.38?.85:.97)
+ }
+}
+function snowman(b,x,y,z){
+ const ice=0xfaffff,coal=0x162941
+ for(let [base,r,h] of [[0,1.05,1.6],[1.46,.73,1.25],[2.56,.687,1.14]]){
+  b.ring(x,y+base,z,r*.69,h*.42,r*.69,ice,12,1.45)
+  b.ring(x,y+base+h*.42,z,r,h*.58,r,ice,12,.67)
+ }
+ b.ring(x,y+2.47,z,.736,.29,.73,red,12,1)
+ b.box(x-.39,y+2.1,z+.68,.34,1,.18,red)
+ b.ring(x,y+3.67,z,.94,.15,.94,coal,12,1)
+ b.ring(x,y+3.8,z,.57,.76,.57,coal,12,1)
+ b.ring(x,y+3.84,z,.588,.2,.588,red,12,1)
+ for(const k of [-1,1]){
+  b.box(x+k*.25,y+3.24,z+.62,.15,.18,.16,coal)
+  b.beam([x,y+1.78,z],[x+k*1.68,y+2.86,z],.1,0x87413d)
+ }
+ b.beam([x,y+3.05,z+.59],[x-.16,y+3.08,z+1.18],.18,0xff7926)
+}
+function pirate(b,x,z){
+ b.ring(x,-9.65,z,10,3.8,4.15,0x793e25,10,1.32)
+ b.ring(x,-6.07,z,13.16,.6,5.49,goldColor,10,1)
+ b.box(x-8,-4.6,z,5,2.84,5.36,0x8d4434)
+ for(let i of [-1,1]){
+  let p=x+i*5.3,h=i>0?10:15
+  b.box(p,h/2-3.5,z,.52,h+8,.51,0x74351b)
+  b.box(p,h,z,10,.38,.45,0x66321a)
+  for(let j=-2;j<=2;j++){
+   let u=p+j*1.73
+   b.q([u-.87,h,z+.2],[u+.87,h,z+.2],[u+1.1,h-6,z+2.5],[u-1.1,h-6,z+2.5],j%2?red:white)
+   b.q([u-1.1,h-6,z+2.5],[u+1.1,h-6,z+2.5],[u+.87,-3,z+.5],[u-.87,-3,z+.5],j%2?red:white)
+  }
+  if(i<0){
+   b.box(p-3.9,h+2.83,z,7.6,4,.14,navy)
+   for(let k of [-1,1])b.beam([p-5.8,h+2.8+k*1.22,z+.16],[p-2,h+2.8-k*1.22,z+.16],.38,white)
+  }
+ }
+}
+const goldColor=0xffc03d
+function beacon(b,x,y,z){
+ b.ring(x,y,z,2.35,10,2.35,0xd2e1f0,10,.29)
+ b.ring(x,y+9,z,1.6,1.42,1.6,0x5136ad,12,1)
+ b.ring(x,y+10.42,z,1.56,2.74,1.56,0x49faff,12,1)
+ b.ring(x,y+13.16,z,2.14,2.1,2.14,0xe84e9f,10,.1)
+ for(let k of [-1,1])b.tri([x,y,z],[x+4*k,y,z],[x,y+7,z],0xa147bb)
+}
+function landmark(b,fx,start){
+ const a=start+19,p=X(a),x=p+7.1,z=-a,y=ground(a,7.1)
+ if(theme==='canyon'){
+  mesa(b,p-68,z-71,42,19)
+  mesa(b,p+62,z-24,53,19)
+  if(!station(a))cactus(b,x,y,z,6.5)
+  cactus(b,p-7,ground(a,-7),z,4.41)
+ }else if(theme==='frost'){
+  if(!station(a))snowman(b,x,y,z)
+  snowman(b,p-5.8,ground(a,-5.8),z+5)
+  for(let i=0;i<8;i++)b.ring(p-48+rand()*19,-9.7,z-27+rand()*15,4,3+rand()*12,4,0xafe3ff,6,.18)
+ }else if(theme==='island'){
+  palm(b,p-7,ground(a,-7),z-9,10.5)
+  if(!station(a))palm(b,x,y,z,10)
+  if(start%240===0)pirate(b,p-44,z-53)
+  else{
+   b.ring(p-60,-10,z-36,14,3.2,14,0xffd177,14,.67)
+   palm(b,p-59,-6.99,z-36,13)
+  }
+ }else if(theme==='orbit'){
+  if(!station(a))beacon(b,x+3,ground(a,10),z)
+  for(let i=0;i<6;i++){
+   let h=3+rand()*8
+   b.ring(p-10-rand()*7,-6,z-i*2,1.6,h,1.6,i%2?0x55eaff:0xf466d9,5,.18)
+  }
+  for(let i=0;i<20;i++){
+   let s=start+4*i
+   for(let k of [-1,1])fx.beam([X(s)+2*k,.02,-s],[X(s+4)+2*k,.02,-s-4],.113,k>0?0x8cffff:0xff75ef)
+  }
+ }
+}
+function atmosphere(){
+ const group=new T.Group(),night=theme==='orbit'
+ if(theme==='frost'||night){
+  const n=night?3600:1300,coords=new Float32Array(n*3)
+  for(let i=0;i<n;i++){
+   if(night){
+    let u=rand()*tau,v=rand()*.8
+    coords.set([sin(u)*620,v*710,-cos(u)*620],3*i)
+   }else coords.set([rand()*68-34,rand()*45-12,rand()*86-64],3*i)
+  }
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.BufferAttribute(coords,3))
+  const points=new T.Points(geo,new T.PointsMaterial({size:night?2:.094,color:0xffffff,fog:false,transparent:true,opacity:.85}))
+  group.add(points)
+  if(!night)group.userData.tick=(t,s)=>{
+   for(let i=0;i<n;i++){
+    coords[3*i+1]=((i*7.721-t*2.74)%45+45)%45-12
+    coords[3*i+2]=((i*1.179+s*.91)%86+86)%86-64
+   }
+   geo.attributes.position.needsUpdate=true
+  }
+ }
+ if(night){
+  for(const [angle,dist,r,c] of [[-.065,360,36,0xff966f],[.49,430,51,0xff82bc],[1.42,540,30,0x67e9fd],[-1.48,370,36,0x57b9ff],[2.75,450,63,0xe696ff]]){
+   const planet=new T.Group()
+   planet.position.set(sin(angle)*dist,dist*.13,-cos(angle)*dist)
+   planet.rotation.z=.31
+   const globe=new T.Mesh(new T.SphereGeometry(r,32,20),new T.MeshLambertMaterial({color:c,emissive:c,emissiveIntensity:.27}))
+   planet.add(globe)
+   for(const [a,b,col] of [[1.25,1.78,0xffda82],[1.86,2,0xff9e8f]]){
+    const ring=new T.Mesh(new T.RingGeometry(a*r,b*r,60),new T.MeshBasicMaterial({color:col,side:T.DoubleSide}))
+    ring.rotation.x=1.38;planet.add(ring)
+   }
+   group.add(planet)
+  }
+ }else if(theme==='canyon'){
+  const sun=new T.Mesh(new T.SphereGeometry(58,24,16),new T.MeshBasicMaterial({color:0xffed90,fog:false}))
+  sun.position.set(-85,124,-762);group.add(sun)
+ }
+ return group
+}
+
 function pine(b,x,y,z,h,simple=false){
+ if(theme==='canyon'){if(rand()<.7)cactus(b,x,y,z,.51*h);return}
+ if(theme==='island'){if(!simple)palm(b,x,y,z,.85*h);else b.ring(x,y,z,.24*h,.63*h,.31*h,0x319758,6,.5);return}
+ if(theme==='orbit'){
+  let c=pick([0x8060ee,0x41bbef,0xf66cdc,0x45458c])
+  b.ring(x,y,z,.163*h,h*.57,h*.164,c,6,.69)
+  b.ring(x,y+.57*h,z,.113*h,.23*h,.113*h,0x91eeff,6,.01)
+  return
+ }
+ if(theme==='frost'&&!simple){
+  b.box(x,y+h*.21,z,h*.056,h*.49,h*.056,0x4d4e69)
+  for(let j=0;j<3;j++){
+   let r=h*(.24-.047*j)
+   b.ring(x,y+h*(.12+.207*j),z,r,h*.47,r,0x245b68,8)
+   b.ring(x,y+h*(.19+.207*j),z,r*.985,h*.423,r*.985,0xf6faff,8)
+  }
+  return
+ }
  let c=pick([0x195648,0x21664a,0x267651,0x1d6050,0x407d46])
  if(!simple)b.box(x,y+h*.23,z,h*.055,h*.57,h*.056,0x553c30)
  let r=h*(.16+rand()*.093)
@@ -123,8 +296,16 @@ function pine(b,x,y,z,h,simple=false){
  else for(let i=0;i<3;i++)b.ring(x,y+h*(.12+i*.21),z,r*(1-i*.2),h*(.55-i*.046),r*(1-i*.2),c,7,0,0,.19)
 }
 function house(b,x,y,z,w,tower=false){
+ if(theme==='orbit'){beacon(b,x,y,z);return}
+ if(theme==='canyon'){
+  b.box(x,y+w*.36,z,w,w*.87,w*.84,0xe9a367)
+  b.box(x,y+w*.81,z,w*1.12,.47,w*.94,0x88472a)
+  for(let j of [-.3,.3])b.box(x+w*j,y+w*.51,z+w*.426,w*.18,w*.24,.17,navy)
+  return
+ }
  let d=w*.84,h=w*(tower?2.5:.72),roof=pick([0xac4430,0x773630,0x954635,0x67423b])
  b.box(x,y+h/2-.6,z,w,h+1.2,d,pick([0xffedc8,0xfbf4e3,0xf2bb83]))
+ if(theme==="frost")roof=0xe8f5ff
  if(tower){b.ring(x,y+h,z,w*.84,w*2,w*.84,0x435764,4);b.box(x,y+h*3,z,.18,2,.18,0xffcd53)}
  else for(let i of [-1,1]){
  b.tri([x-w*.5,y+h,z+i*d*.5],[x+w*.5,y+h,z+i*d*.5],[x,y+h+w*.32,z+i*d*.5],0x864a2c)
@@ -146,7 +327,7 @@ function panorama(){
  for(let i=0;i<n;i++){
  let a=i*tau/n,p=j/rows,u=a+sin(a*14+k)*.012*p+(rand()-.5)*.014
  let peak=sin(a*8+1+k*1.5)*.27+sin(a*17+k*13)*.21+sin(a*34-2*k)*.094+rand()*.073
- let height=[232,140,75][k]*(1+peak)
+ let height=[232,140,75][k]*route.peak*(1+peak)
  let len=r*(.68+p*.38+.028*sin(a*45)+.048*rand())
  let y=-42+(height+42)*p+(rand()-.5)*23
  row.push([sin(u)*len,y,-cos(u)*len])
@@ -156,11 +337,12 @@ function panorama(){
  for(let [a,b1,c] of [[prev[i],row[i],row[m]],[prev[i],prev[m],row[m]]]){
  let h=(a[1]+b1[1]+c[1])/3, snow=h>152+rand()*55&&k===0||h>182+rand()*36&&k===1
  let t=snow?0xf5fbff:k===0?0x8196b2:k===1?h>99?0x6884a0:0x48748a:h>60?0x347165:0x498761
+ if(theme!=='ride')t=theme==='frost'&&h>51+rand()*48?0xfff8ff:route.ridges[k]
  b.tri(a,b1,c,t,.84+rand()*.18)
  }}
  prev=row
  }}
- for(let i=0;i<26;i++){
+ for(let i=0;i<26&&theme!=='orbit';i++){
  let a=tau*i/26,x=cos(a)*1340,z=sin(a)*1340,y=295+rand()*270
  for(let j=0;j<8;j++)cloud.ring(x+rand()*250,y,z+rand()*110,72+rand()*80,24+rand()*68,100,0xfffdf7,8,.59,23,.15)
  }
@@ -169,7 +351,7 @@ function panorama(){
  return group
 }
 
-export const stops=[{name:'Linden Bay',s:640,limit:80},{name:'Pine Ridge',s:1470,limit:90},{name:'Summit Park',s:2450,limit:100}]
+
 const station=s=>stops.find(q=>s>q.s-52&&s<q.s+92)
 function ground(s,x){
  if(x>7){
@@ -180,7 +362,7 @@ function ground(s,x){
  let v=abs(x)
  if(x<0)return -.45-max(0,v-5)*(.48+.17*cos(s*.031)) + (v>5&&v<40&&s>325&&s<510?min(8,(v-5)*.41)*min(1,(s-325)/30,(510-s)/30):0)
  let f=max(0,min(1,...stops.map(q=>(abs(s-q.s-20)-73)/26)))
- return -.45+max(0,v-6)*(.43+.13*sin(s*.043)+.085*sin(s*.091+x*.25))*f
+ return -.45+max(0,v-6)*route.slope*(.43+.13*sin(s*.043)+.085*sin(s*.091+x*.25))*f
 }
 function segment(start){
  seed=43211+start
@@ -190,9 +372,9 @@ function segment(start){
  for(let s=start;s<end;s+=4){
  let pt=(s,x)=>pos(s,x,ground(s,x))
  for(let i=1;i<xs.length;i++){
- let a=xs[i-1],c=xs[i],t=abs(a)>18?0x77ac4e:0x8ebf46
+ let a=xs[i-1],c=xs[i],t=abs(a)>18?route.land[1]:route.land[0]
  if(a===-2.5)t=0x8b9167
- if(a>42)t=0x5c9945
+ if(a>42)t=route.land[2]
  b.q(pt(s,a),pt(s,c),pt(s+4,c),pt(s+4,a),t,.91+rand()*.12)
  }
  for(let i of [-1,1]){
@@ -239,43 +421,46 @@ function segment(start){
  for(let j=0;j<2;j++)b.box(...pos(s+4*j,-3.84,.13),.15,1.27,.18,0x795239)
  for(let j=0;j<2;j++)for(let k of [0,.43])beam(s+j*4,-3.84,.21+k,4.06,.114,0xb88859,.134)
  }
- for(let j=0;j<17;j++){
+ for(let j=0;j<(theme==="ride"?17:5);j++){
  let x=pick([-1,1])*(2.8+rand()*7),u=s+4*rand(),y=ground(u,x)
  if(x>0&&station(u))continue
  let p=pos(u,x,y-.09),h=.21+rand()*.51
- for(let k of [-1,1])b.tri([p[0]-.16,p[1],p[2]],[p[0]+.16,p[1],p[2]],[p[0]+.21*k,p[1]+h,p[2]-.16],pick([0xa9cb42,0x71a735,0x558a36]))
- if(rand()<.38)b.ring(p[0],y+h*.68,-u,.087,.102,.096,pick([0xffd10d,white,0xffad04,white,0xf57149]),5,.67)
+ for(let k of [-1,1])b.tri([p[0]-.16,p[1],p[2]],[p[0]+.16,p[1],p[2]],[p[0]+.21*k,p[1]+h,p[2]-.16],theme==="ride"?pick([0xa9cb42,0x71a735,0x558a36]):route.land[1])
+ if((theme==="ride"||theme==="island")&&rand()<.38)b.ring(p[0],y+h*.68,-u,.087,.102,.096,pick([0xffd10d,white,0xffad04,white,0xf57149]),5,.67)
  }
  }
- for(let j=0;j<126;j++){
+ for(let j=0;j<route.trees;j++){
  let s=start+rand()*80,x=7+rand()**2*115
  if(station(s)&&x<24||x<30&&meadows.some(m=>abs(m-s)<8))continue
  if(x<15&&rand()<.64)continue
  let y=ground(s,x)
- if(rand()<.24&&x<31)b.ring(...pos(s,x,y-1.9),1+rand()*4,2+rand()*4,2+rand()*4,pick([0x94908b,0x797d79,0x989fa0]),6,.55,1,.48)
+ if((theme==="ride"||theme==="frost")&&rand()<.24&&x<31)b.ring(...pos(s,x,y-1.9),1+rand()*4,2+rand()*4,2+rand()*4,pick([0x94908b,0x797d79,0x989fa0]),6,.55,1,.48)
  else pine(x>39?far:b,...pos(s,x,y-.62),5+rand()*11,x>39)
  }
  for(let j=0;j<6;j++){
  let s=start+rand()*80,x=-9-rand()*11
- if(abs(s-15)<29||abs(s%270)<60||x>-12)continue
+ if(theme!=="ride"||abs(s-15)<29||abs(s%270)<60||x>-12)continue
  pine(b,...pos(s,x,ground(s,x)-.9),6+rand()*8)
  }
  // Far shore and villages
  let bank=s=>-170+sin(s*.016)*31+sin(s*.039)*15
  for(let s=start;s<end;s+=8){
  for(let [x,y,h,H] of [[0,21,-11,-6],[21,85,-6,10],[85,185,10,28]]){
- far.q([bank(s)-x,h,-s],[bank(s)-y,H,-s],[bank(s+8)-y,H,-s-8],[bank(s+8)-x,h,-s-8],0x73a952)
+ far.q([bank(s)-x,h,-s],[bank(s)-y,H,-s],[bank(s+8)-y,H,-s-8],[bank(s+8)-x,h,-s-8],route.land[3])
  }
  if(rand()<.75)house(far,bank(s)-33,-4,-s,7+rand()*6)
  for(let j=0;j<6;j++){let x=43+rand()*114;pine(far,bank(s)-x,-10+x*.205,-s,6+rand()*13,true)}
  }
  if(start%320===0)house(far,bank(start)-39,-1,-start,6,true)
- for(let j=0;j<166;j++){
+ for(let j=0;j<166&&theme!=="canyon";j++){
  let x=-rand()*185,u=start+rand()*80
- fx.tri([x,-8.945,-u],[x-1-rand()*11,-8.94,-u],[x-1,-8.945,-u-rand()*.85],pick([0x82e1ec,0x46b9d5,0x8cdde9,0x3aafd0]))
+ fx.tri([x,-8.945,-u],[x-1-rand()*11,-8.94,-u],[x-1,-8.945,-u-rand()*.85],theme==="orbit"?0x8b65ea:theme==="frost"?0xe1f6ff:pick([0x82e1ec,0x46b9d5,0x8cdde9,0x3aafd0]))
  }
+ if(theme==="ride"){
  let x=-74-rand()*45,z=-start-37
  far.box(x,-8.56,z,5,.94,1.9,white);far.tri([x,-8,z],[x,1,z],[x+4,-8,z],white);far.tri([x-.29,-8,z],[x-.29,-.6,z],[x-2.5,-8,z],red)
+ }
+ landmark(b,fx,start)
  let group=new T.Group(),fm=far.mesh();fm.castShadow=false;group.add(b.mesh(),fm,fx.mesh(base))
  return group
 }
@@ -320,7 +505,7 @@ function bird(){
 
 
 // Clear paths between the mountain meadow and the side of the railway.
-const meadows=[1,155,315,477,759,912,1075,1236,1390,1597,1756,1916,2077,2236,2370]
+const meadows=[1,155,315,477,759,912,1075,1236,1390,1597,1756,1916,2077,2236,2370,2532,2688]
 function teddy(){
  const root=new T.Group(),torso=new T.Group(),head=new T.Group()
  root.add(torso);torso.add(head)
@@ -362,7 +547,7 @@ function teddy(){
  ball(torso,green,0,1.36,.62,.118,.114,.084)
  root.scale.setScalar(1.55)
  function walk(s,t,wave){
-  const at=meadows.find(a=>a>s-19&&a<s+170)
+  const at=meadows.find(a=>a>s-19&&a<s+170&&!station(a))
   root.visible=at!==undefined
   if(!root.visible)return
   const near=at-s,u=at+2.2*sin(t*.72),slope=T.MathUtils.smoothstep(near,13,134)
@@ -411,13 +596,14 @@ export function createWorld(canvas,config=null){
  scene.add(light,light.target,new T.HemisphereLight(0xe6f4ff,0xb9c1ce,1.7))
  scene.fog=new T.FogExp2(0xc2e6fa,.00102)
  const sky=new T.Mesh(new T.SphereGeometry(1820,32,26),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,
+ uniforms:{low:{value:new T.Vector3()},high:{value:new T.Vector3()}},
  vertexShader:'varying vec3 dir; void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
- fragmentShader:'varying vec3 dir;void main(){vec3 d=normalize(dir);float a=pow(clamp(d.y*1.48,0.,1.),.59);gl_FragColor=vec4(mix(vec3(.83,.94,1.),vec3(.105,.56,.91),a),1.);}'
+ fragmentShader:'uniform vec3 low;uniform vec3 high;varying vec3 dir;void main(){vec3 d=normalize(dir);float a=pow(clamp(d.y*1.48,0.,1.),.59);gl_FragColor=vec4(mix(low,high,a),1.);}'
  }))
  const lake=new T.Mesh(new T.PlaneGeometry(900,5000),new T.MeshBasicMaterial({color:0x32b1cf}))
  lake.rotation.x=-PI/2;lake.position.set(-250,-9,-1500)
- let hills=panorama(),cars=[0,1,2].map(carriage),signals=Array.from({length:3},signal)
- scene.add(sky,hills,lake,...cars,...signals)
+ let hills,weather,cars=[0,1,2].map(carriage),signals=Array.from({length:3},signal)
+ scene.add(sky,lake,...cars,...signals)
  const chunks=new Map(),gull=bird()
  let drop=new T.Mesh(new T.SphereGeometry(.17,9,7),new T.MeshBasicMaterial({color:0xffffff}))
  let mess=new T.Group()
@@ -447,6 +633,23 @@ export function createWorld(canvas,config=null){
    if(obj.material&&obj.material!==mat&&obj.material!==base&&!obj.material.map)obj.material.dispose()
   })
  }
+ function changeRoute(next){
+  for(const m of chunks.values()){scene.remove(m);dispose(m)}
+  chunks.clear()
+  for(const m of [hills,weather])if(m){scene.remove(m);dispose(m)}
+  route=next;theme=next.id;stops=next.stops
+  seed=4
+  hills=panorama();weather=atmosphere()
+  scene.add(hills,weather)
+  light.color.set(route.sun)
+  lake.material.color.set(route.lake)
+  scene.fog.color.set(route.fog)
+  for(const [i,name] of ['low','high'].entries()){
+   const c=new T.Color(route.sky[i]).convertLinearToSRGB()
+   sky.material.uniforms[name].value.set(c.r,c.g,c.b)
+  }
+ }
+ changeRoute(route)
  function portrait(kind,cfg){
   const id=kind==='tail'?kind+cfg.paint+'-'+cfg.badge:kind
   if(thumbs.has(id))return thumbs.get(id)
@@ -558,6 +761,7 @@ export function createWorld(canvas,config=null){
  camera.rotation.x=mode===1?-.072:mode===0?-.149:-.382
  }
  hills.position.set(camera.position.x,0,camera.position.z);sky.position.copy(camera.position)
+ weather.position.copy(camera.position);weather.userData.tick?.(t,s)
  gull.visible=flight>=0&&flight<6
  drop.visible=flight>2.36&&flight<3.16&&!scared
  let a=flight-2.36,evade=scared?max(0,flight-scared):0
@@ -636,7 +840,7 @@ export function createWorld(canvas,config=null){
  })
  renderer.render(scene,camera)
  }
- draw.assemble=assemble;draw.portrait=portrait
+ draw.changeRoute=changeRoute;draw.assemble=assemble;draw.portrait=portrait
  return draw
 }
 

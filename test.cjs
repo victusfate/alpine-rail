@@ -1,9 +1,10 @@
 const fs=require("fs"),vm=require("vm")
-let main=fs.readFileSync("main.js","utf8").split("let draw\n")[0].split("\n").slice(5).join("\n")
-let world=fs.readFileSync("world.js","utf8").match(/const stops=.*/)[0]
+let main=fs.readFileSync("main.js","utf8").split("let draw\n")[0].split("\n").slice(6).join("\n")
+let world=fs.readFileSync("levels.js","utf8").replaceAll("export ","")+"\nlet stops=routes[0].stops"
 const dom={}
 function fake(){return {style:{},children:[],classList:{toggle(){},remove(){}},setAttribute(){},append(el){this.children.push(el)},click(){this.onclick()}}}
-const env={readTrain:()=>null,sound:{unlock(){},say(){},effect(){},pause(){},mix(){}},document:{getElementById:id=>dom[id]??=fake(),createElement:fake,addEventListener(){}},window:{addEventListener(){}},Audio:class{async play(){}pause(){}},console}
+const storage=new Map()
+const env={localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,String(v))},readTrain:()=>null,sound:{setRoute(){},unlock(){},say(){},effect(){},pause(){},mix(){}},document:{getElementById:id=>dom[id]??=fake(),createElement:fake,addEventListener(){}},window:{addEventListener(){}},Audio:class{async play(){}pause(){}},console}
 vm.runInNewContext(world+'\n'+main+'\n'+`
 for (let fps of [12,30,60]){
  reset()
@@ -26,25 +27,35 @@ for (let fps of [12,30,60]){
  console.log('passed',fps,score)
 }
 
-for(const fps of [8,30,60]){
+for(current of routes){
+ stops=current.stops
+ for(const fps of [8,30,60]){
  for(const tap of [false,true]){
   reset()
-  let hops=0,calls=0,red=0,previous=''
+  let hops=0,calls=0,red=0,previous='',warnedAt=-1
   for(let i=0;i<fps*235&&!paused;i++){
    drive=true
    if(approach==='red'&&tap)brakeTap=true
    update(1/fps)
    if(jump===0)hops++
    if(previous!==approach){
-    if(approach==='coast')calls++
-    if(approach==='red')red++
+    if(approach==='coast'){calls++;warnedAt=i}
+    if(approach==='red'){
+     if((i-warnedAt)/fps<3)throw Error('short station warning on '+current.name)
+     red++
+    }
    }
    previous=approach
   }
-  console.log({fps,tap,hops,calls,red,leg})
-  if(leg!==3||!hops||calls!==3||red!==3)throw Error('assisted trip')
+  console.log(current.name,{fps,tap,hops,calls,red,leg})
+  if(leg!==3||calls!==3||red!==3||!hops||readRoute()!==current||best(current)===null)throw Error('assisted trip')
  }
 }
+}
+if(!routes.every(r=>best(r)!==null))throw Error('missing saved score')
+remember(routes[2],300);remember(routes[2],100)
+if(best(routes[2])!=='300'||readRoute()!==routes[2])throw Error('best score')
+current=routes[0];stops=current.stops
 reset()
 $('leap').click()
 for(let i=0;i<40;i++)update(1/30)

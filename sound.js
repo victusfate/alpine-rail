@@ -2,6 +2,7 @@
 const levels={steam:.63,diesel:.46,honk:.58,rail:.32,blast:.38,board:.63,ahead:1.05,red:.77,nice:1.5,whoa:.8,
  lunch:1.65,track:1.6,poop:1.65,win:1.65,beard:.44,boing:.81,squawk:.56,plop:.68,ride:.26}
 const clips={}, active={}
+let track="ride",songRequest=0
 let ctx,master,music=true,muted=false,testing=false,previewId=0
 function volume(key,value){
  const gain=active[key]?.gain.gain
@@ -18,17 +19,38 @@ function play(name,channel=name,loop=false){
  active[channel]={src,gain}
  src.start()
 }
+// Decode only the active soundtrack. Ignore late fetches after a quick level change.
+async function soundtrack(){
+ const token=++songRequest
+ const prior=active.ride
+ if(prior){
+  volume('ride',0)
+  prior.src.stop(ctx.currentTime+.25)
+  delete active.ride
+ }
+ if(!ctx||!music)return
+ try{
+  const response=await fetch('audio/'+track+'.mp3')
+  if(!response.ok||token!==songRequest)return
+  const buffer=await ctx.decodeAudioData(await response.arrayBuffer())
+  if(token!==songRequest)return
+  clips.ride=buffer
+  play('ride','ride',true)
+ }catch(error){console.warn('Music unavailable',error)}
+}
 function unlock(){
  if(!window.AudioContext)return
  if(!ctx){
   ctx=new AudioContext()
   master=ctx.createGain();master.gain.value=muted?0:.86;master.connect(ctx.destination)
+  soundtrack()
   for(const name of Object.keys(levels)){
+   if(name==="ride")continue
    const path=(name==='rail'||name==='blast'?'':'audio/')+name+'.mp3'
    clips[name]=fetch(path).then(r=>r.arrayBuffer()).then(data=>ctx.decodeAudioData(data))
     .then(buffer=>{
      clips[name]=buffer
-     if(name==='ride'||name==='rail')play(name,name,true)
+     if(name==='rail')play(name,name,true)
      else if(name==='board'&&!testing&&!active.voice)play(name,'voice')
     }).catch(()=>{clips[name]=null})
   }
@@ -54,7 +76,15 @@ export const sound={
  },
  pause(){ctx?.suspend().catch(()=>{})},
  toggle(){muted=!muted;unlock();if(master)master.gain.value=muted?0:.86;return muted},
- toggleMusic(){music=!music;return music},
+ setRoute(id){
+  if(track===id)return
+  track=id
+  if(ctx){
+   for(let key of ['voice','squawk','plop','boing'])active[key]?.src.stop()
+   soundtrack()
+  }
+ },
+ toggleMusic(){music=!music;soundtrack();return music},
  get music(){return music},
  mix(speed){
   if(!ctx)return

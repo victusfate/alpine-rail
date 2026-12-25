@@ -165,12 +165,45 @@ footer{display:flex;justify-content:space-between;gap:10px;align-items:center;ma
  #editor.tab2 button{width:39px}#editor.tab2{gap:4px}
 }
 
+#levels{position:absolute;left:calc(var(--g) + 187px);top:calc(var(--t) + 112px);border-radius:18px;padding:0 15px;height:53px;gap:8px;font-size:16px;font-weight:740}
+#levelIcon{font-size:23px}
+#modal.map{width:min(920px,94vw);padding:clamp(12px,2.2vw,26px)}
+#routes{display:flex;justify-content:center;flex-wrap:wrap;gap:14px;padding:8px 0 17px}
+#modal #routes button{background:#213b53;position:relative;flex-direction:column;padding:0;margin:0;border:3px solid transparent;border-radius:20px;width:calc(33.333% - 10px);overflow:hidden;text-align:left}
+#modal #routes button[aria-pressed=true]{border-color:var(--y);background:#ffcf38;color:#102238}
+#modal #routes button:hover{border-color:white}
+.view{width:100%;position:relative}
+#modal .view img{margin:0;display:block;object-fit:cover;width:100%;max-width:100%;aspect-ratio:1.95;border-radius:16px 16px 0 0}
+.view strong{font-size:clamp(22px,3vw,38px);position:absolute;bottom:-9px;right:7px;filter:drop-shadow(1px 2px 3px #08213a73)}
+.trip{display:grid;gap:4px;padding:12px 10px;width:100%;line-height:1.16}
+.trip b{font-size:clamp(15px,2vw,21px);letter-spacing:-.6px}
+.trip span{font-size:clamp(12px,1.45vw,15px);opacity:.88}
+#routes em{position:absolute;top:7px;left:7px;padding:5px 9px;font:700 13px Inter;background:#122335ed;color:white;border-radius:10px}
+#trophies{font-size:15px;color:#fff0c9}
+#modal.map>.main{width:58%;margin:14px auto 0}
+@media(max-width:650px),(max-height:580px){
+ #levels{top:calc(var(--t) + 87px);left:calc(var(--g) + 147px);height:42px;font-size:13px;gap:5px;padding:0 10px;border-radius:13px}
+ #levelIcon{font-size:19px}
+ #routes{gap:8px}
+ #modal #routes button{width:calc(50% - 5px);border-radius:14px}
+ #modal .view img{border-radius:10px 10px 0 0}
+ .trip{padding:9px 6px}
+ #modal.map h1{font-size:24px;margin:5px 0}
+}
+@media(max-height:580px){
+ #levels{height:38px;top:calc(var(--t) + 86px)}
+ #modal #routes button{width:calc(33% - 6px)}
+ #modal .view img{height:64px}
+ #cue{top:28%}
+}
+@media(min-width:651px) and (max-width:885px){#cue{top:calc(var(--t) + 181px)}}
+@media(max-width:375px){#levels{left:calc(var(--g) + 143px)}}
 </style></head>
 <body>
 <canvas id="world"></canvas>
 <main id="hud">
 <section id="route" class="panel"><div class="flex"><div id="train"></div><div><small id="stage">Next stop</small><div id="name">Linden Bay</div></div><span id="distance">640 m</span></div><div id="line"><div id="fill"></div></div></section>
-<button id="build" title="Build a train (T)"><svg viewBox="0 0 24 24"><path d="M2 17h19v-6h-5V5H9v6H6V8H4v3H2zm8-9h3M8 20h.1m6 0h.1m4 0h.1" stroke-width="2.4"/></svg>Build a train</button><nav><button id="share" class="tool" title="Share"></button><button id="help" class="tool" title="How to play"></button><button id="sound" class="tool" title="Sound (M)"></button><button id="cam" class="tool" title="Change camera (C)"></button><button id="pause" class="tool" title="Pause (P)"></button></nav>
+<button id="build" title="Build a train (T)"><svg viewBox="0 0 24 24"><path d="M2 17h19v-6h-5V5H9v6H6V8H4v3H2zm8-9h3M8 20h.1m6 0h.1m4 0h.1" stroke-width="2.4"/></svg>Build a train</button><button id="levels" class="panel" title="Choose a level (L)"><span id="levelIcon">🏔️</span> Levels</button><nav><button id="share" class="tool" title="Share"></button><button id="help" class="tool" title="How to play"></button><button id="sound" class="tool" title="Sound (M)"></button><button id="cam" class="tool" title="Change camera (C)"></button><button id="pause" class="tool" title="Pause (P)"></button></nav>
 <div id="dial" class="panel"><svg viewBox="0 0 200 200" id="gauge"></svg><div><div id="speed">0</div><div id="unit">km/h</div></div><div id="limit">80</div></div>
 <aside id="rob" class="panel"><img src="rob.svg" alt=""><div><small>Uncle Rob</small><div id="speech">Hold Power to get rolling!</div></div></aside>
 <div id="cue" hidden></div><div id="drive"><button id="leap" title="Jump (J)"><svg viewBox="0 0 32 32"><path d="M2 24a14 14 0 0 1 28 0" stroke="#ff6784" stroke-width="4"/><path d="M5 24a11 11 0 0 1 22 0" stroke="#ffd044" stroke-width="3"/><path d="M8 24a8 8 0 0 1 16 0" stroke="#49e8bd" stroke-width="3"/></svg>Jump</button><span id="count"></span><button id="call" class="panel" title="Call the seagull (B)"></button><button class="pedal" id="power"></button><button id="horn" class="panel" title="Horn (H)"></button><button class="pedal" id="brake"></button></div>

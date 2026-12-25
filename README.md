@@ -6,12 +6,27 @@ At 110 km/h the train bounces off the rails and hops back on. Call the seagull w
 
 | Control | Keyboard |
 |---|---|
+| Levels | L |
 | Build a train | T |
 | Rainbow jump | J |
 | Power | W or ↑ |
 | Brake | S, ↓ or Space |
 | Bird / horn | B / H |
 | Camera / sound / pause | C / M / P |
+
+## Choose a level
+
+Tap **Levels** to pick any of the five pictures. Your train travels with you. Choosing a different route starts a fresh trip. The game remembers the last route and your best score on each route on this device. Finish three stops to try the next level or replay your favorite.
+
+| Route | Scenery | Music |
+|---|---|---|
+| Alpine Line | Mountains and a lake | Mountain Swing |
+| Cactus Canyon | Cacti and sunset mesas | Banjo Roundup |
+| Snowbell Valley | Falling snow and snowmen | Snowflake Waltz |
+| Pirate Bay | Palm trees and pirate ships | Coconut Calypso |
+| Star Express | Crystals and ringed planets | Cosmic Bounce |
+
+Each level has its own curves, speed limits and stops. The music gets quieter when Uncle Rob speaks. All five routes and their music are available offline once the game finishes downloading.
 
 ## Build a train
 

@@ -1,3 +1,4 @@
+import {routes,readRoute,remember,best} from './levels'
 import {workshop} from './builder'
 import {readTrain} from './stock'
 import {createWorld,stops} from './world'
@@ -30,6 +31,8 @@ for(let j=0;j<=120;j+=5){
  if(j%20===0)marks+='<text x="'+x+'" y="'+(y+4)+'" text-anchor="middle" fill="#ddeaf3" font-size="11">'+j+'</text>'
 }
 $('gauge').innerHTML=marks+'<circle id="pin" r="5" fill="#ffce37"/>'
+let current=readRoute()
+sound.setRoute(current.id)
 let train=readTrain(),leap=-1,building=false,showEngine=false
 let waveUntil=0,jump=-1,approach='',assisted=true,birdType=0,poops=0,beardUntil=0,brakeTap=false
 const unlock=sound.unlock
@@ -68,6 +71,42 @@ $('leap').onclick=()=>{
  unlock();leap=0;flight=-1;showEngine=false;mode=0;sound.effect('boing')
  if(!approach&&!dwell)say('Rainbow jump!',2.75)
 }
+function playLevel(route){
+ if(route!==current){
+  current=route
+  draw.changeRoute(route)
+  sound.setRoute(route.id)
+ }
+ remember(current)
+ dirty=true
+ reset()
+ say(route.icon+' '+route.name+'!',2.4)
+}
+function finish(){
+ const next=routes[(routes.indexOf(current)+1)%routes.length]
+ remember(current,score)
+ const title=routes.every(r=>best(r)!==null)?'All five routes complete!':'You made it!'
+ modal(title,'<p>'+current.icon+' '+current.name+' · 3 stops</p><h1>'+score+' / 300</h1>',[
+ ['Next · '+next.icon+' '+next.name,()=>playLevel(next)],['Choose a level',showLevels],['Drive again',reset],['Share the game',$('share').onclick]
+ ])
+}
+function showLevels(){
+ const done=leg===3
+ const count=routes.filter(r=>best(r)!==null).length
+ modal('Choose a level','<div id="routes"></div><div id="trophies">🏆 '+count+' of 5 complete</div>',[[done?'Back to results':'Back to train',done?finish:resume]])
+ for(const route of routes){
+  const button=document.createElement('button'),here=current===route,record=best(route)
+  button.id='route-'+route.id
+  button.setAttribute('aria-label',route.name)
+  button.setAttribute('aria-pressed',here)
+  button.innerHTML='<div class="view"><img alt="" src="'+route.id+'.jpg"><strong>'+route.icon+'</strong></div>'+
+   '<div class="trip"><b>'+route.name+'</b><span>♫ '+route.music+'</span></div>'+
+   (record!==null?'<em>⭐ '+record+'</em>':'')
+  button.onclick=()=>here&&!done?resume():playLevel(route)
+  $('routes').append(button)
+ }
+}
+$('levels').onclick=showLevels
 function resume(){if(leg>=3){reset();return}paused=false;$('overlay').hidden=true;$('hud').inert=false;unlock()}
 function reset(){
  showEngine=false
@@ -75,6 +114,7 @@ function reset(){
 }
 function modal(title,body,buttons){
  paused=true;release();sound.pause();$('hud').inert=true;$('overlay').hidden=false
+ $('modal').className=body.includes('id="routes"')?'panel map':'panel'
  $('modal').innerHTML='<small>Alpine Rail</small><h1>'+title+'</h1>'+body
  buttons.forEach(([label,fn],i)=>{let el=document.createElement('button');el.innerText=label;el.onclick=fn;if(!i)el.className='main';$('modal').append(el)})
  $('modal').scrollTop=0
@@ -82,11 +122,11 @@ function modal(title,body,buttons){
 let installHelp='<p><b>Install on iPad</b><br>In Safari, tap Share → Add to Home Screen → Add. Keep Open as Web App on if shown.</p><p><b>Install on Android</b><br>In Chrome, tap ⋮ → Add to Home screen → Install.</p>'
 function installBtns(){return install?[['Install Alpine Rail',async()=>{await install.prompt();install=null;resume()}]]:[]}
 window.addEventListener('beforeinstallprompt',e=>{install=e})
-$('pause').onclick=()=>modal('Paused','<p>'+score+' points · Stop '+(leg+1)+' of 3 · '+stops[leg].name+'</p>',[['Resume',resume],['Station help · '+(assisted?'On':'Off'),e=>{
+$('pause').onclick=()=>modal('Paused','<p>'+score+' points · Stop '+(leg+1)+' of 3 · '+stops[leg].name+'</p>',[['Resume',resume],['Choose a level',showLevels],['Station help · '+(assisted?'On':'Off'),e=>{
  assisted=!assisted;approach='';brakeTap=false
  e.target.textContent='Station help · '+(assisted?'On':'Off')
  }],['Music · '+(sound.music?'On':'Off'),e=>{e.target.textContent='Music · '+(sound.toggleMusic()?'On':'Off')}],['How to play',$('help').onclick],...installBtns(),['Restart route',reset]])
-$('help').onclick=()=>modal('How to play','<ul><li>Tap <b>Build a train</b> (T). Pick an engine, add cars, paint the caboose and choose a horn. Tap Drive to save. Try <b>Jump</b> (J) for a rainbow leap.</li><li>Hold <b>Power</b> (W or ↑) to accelerate. Release to coast.</li><li>Let go of yellow at the station call. Tap the glowing <b>red brake</b>. Uncle Rob helps you stop, even if you miss it!</li><li>At 110 km/h the train bounces off the rails and hops back on. Watch for the flying suitcases!</li><li>Honk for a wave from the teddy bear! Call the <b>Bird</b> (B). Honk (H) before it poops, or enjoy the splat!</li><li>Pause to change music or switch off station help for manual stops. In manual mode hold Brake (S, ↓ or Space) to stop within 15 m. C switches views. M toggles sound.</li></ul>'+installHelp,[['Let’s go!',resume],...installBtns()])
+$('help').onclick=()=>modal('How to play','<ul><li>Tap <b>Levels</b> (L) to choose a ride. Picking a different level starts a new trip with your train.</li><li>Tap <b>Build a train</b> (T). Pick an engine, add cars, paint the caboose and choose a horn. Tap Drive to save. Try <b>Jump</b> (J) for a rainbow leap.</li><li>Hold <b>Power</b> (W or ↑) to accelerate. Release to coast.</li><li>Let go of yellow at the station call. Tap the glowing <b>red brake</b>. Uncle Rob helps you stop, even if you miss it!</li><li>At 110 km/h the train bounces off the rails and hops back on. Watch for the flying suitcases!</li><li>Honk for a wave from the teddy bear! Call the <b>Bird</b> (B). Honk (H) before it poops, or enjoy the splat!</li><li>Pause to change music or switch off station help for manual stops. In manual mode hold Brake (S, ↓ or Space) to stop within 15 m. C switches views. M toggles sound.</li></ul>'+installHelp,[['Let’s go!',resume],...installBtns()])
 $('share').onclick=()=>{
  let url=location.hostname.endsWith('preview.chatgpt.site')?'https://victusfate.github.io/alpine-rail/':new URL('./',location.href).href,qr=qrcode(0,'M');qr.addData(url);qr.make()
  modal('Share the ride',qr.createImgTag(5,20,'Scan to play')+'<input readonly aria-label="Game link">'+installHelp,[
@@ -99,7 +139,7 @@ window.onkeydown=e=>{
  if(key==='escape'||key==='p'){if(!e.repeat)(paused?(leg>=3?reset():resume()):$('pause').click());return}
  if(paused)return
  if(['w','s','arrowup','arrowdown',' '].includes(key)){e.preventDefault();pedal(key==='w'||key==='arrowup'?'power':'brake',true)}
- let id={j:'leap',t:'build',b:'call',h:'horn',c:'cam',m:'sound'}[key];if(id&&!e.repeat)$(id).click()
+ let id={l:'levels',j:'leap',t:'build',b:'call',h:'horn',c:'cam',m:'sound'}[key];if(id&&!e.repeat)$(id).click()
 }
 window.onkeyup=e=>{let k=e.key.toLowerCase();if(['w','arrowup'].includes(k))pedal('power',false);if(['s','arrowdown',' '].includes(k))pedal('brake',false)}
 window.onblur=release
@@ -124,7 +164,9 @@ function move(dt){
  }
  // Coast for the spoken warning, then leave time for a little driver to react.
  const brakingDistance=v*v/4.6
- if(!approach&&v>0&&distance<=brakingDistance+7.6*v&&!(drive&&v>26&&distance>295)){
+ // Reserve enough track for the 110 km/h bounce and a full warning after landing.
+ const roomToBounce=drive&&v>26&&distance>240+(110/3.6-v)*24
+ if(!approach&&v>0&&distance<=brakingDistance+7.6*v&&!roomToBounce){
   approach='coast';sound.say('ahead')
  }
  if(approach==='coast'&&distance<=(assisted?brakingDistance+4*v:v*v/5.1+Math.min(.6*v,12))){
@@ -164,7 +206,7 @@ function update(dt){
  leg++;penalty=0;until=0
  if(leg===3){
  leap=-1
- modal('End of the line!','<p>You reached all three stations with Uncle Rob.</p><h1>'+score+' / 300</h1><p>'+(score>240?'Fantastic driving!':'Try stopping closer to each marker for more points.')+'</p>',[['Drive again',reset],['Share the game',$('share').onclick]])
+ finish()
  return
  }
  }
@@ -202,6 +244,7 @@ function update(dt){
  sound.mix(jump>=0?0:v)
  $('name').textContent=stop.name;$('limit').textContent=stop.limit
  $('distance').textContent=dwell?'+'+bonus+' pts':Math.round(Math.abs(d))+' m'
+ $('levelIcon').textContent=current.icon
  $('stage').textContent=dwell?'Boarding':('Next stop  ·  '+(leg+1)+'/3')
  $('fill').style.width=Math.min(100,100*(1-d/(stop.s-(leg?stops[leg-1].s:0))))+'%'
  let speed=Math.round(v*3.6),warning=over||red

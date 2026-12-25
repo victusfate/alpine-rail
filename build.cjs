@@ -2,6 +2,7 @@ const fs=require('fs')
 const dir='docs/'
 fs.mkdirSync(dir,{recursive:true})
 const files=['index.html','app.webmanifest','rail.mp3','blast.mp3','rob.svg','icon-192.png','icon-512.png','touch.png']
+files.push('ride.jpg','island.jpg','canyon.jpg','orbit.jpg','frost.jpg')
 fs.mkdirSync(dir+'audio',{recursive:true})
 files.push(...fs.readdirSync('audio').filter(f=>f.endsWith('.mp3')).map(f=>'audio/'+f))
 for(let f of files)fs.copyFileSync(f,dir+f)
