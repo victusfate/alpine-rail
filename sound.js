@@ -1,8 +1,8 @@
 // A single context keeps the game mix under the volume controls on iPad.
-const levels={rail:.32,blast:.38,board:.63,ahead:1.05,red:.77,nice:1.5,whoa:.8,
+const levels={steam:.63,diesel:.46,honk:.58,rail:.32,blast:.38,board:.63,ahead:1.05,red:.77,nice:1.5,whoa:.8,
  lunch:1.65,track:1.6,poop:1.65,win:1.65,beard:.44,boing:.81,squawk:.56,plop:.68,ride:.26}
 const clips={}, active={}
-let ctx,master,music=true,muted=false
+let ctx,master,music=true,muted=false,testing=false,previewId=0
 function volume(key,value){
  const gain=active[key]?.gain.gain
  if(gain)gain.setTargetAtTime(value,ctx.currentTime,.08)
@@ -12,7 +12,7 @@ function play(name,channel=name,loop=false){
  active[channel]?.src.stop()
  const src=ctx.createBufferSource(),gain=ctx.createGain()
  src.buffer=clips[name];src.loop=loop
- gain.gain.value=name==='rail'||name==='ride'&&!music?0:levels[name]
+ gain.gain.value=name==='rail'||name==='ride'&&(!music||testing)?0:levels[name]
  src.connect(gain).connect(master)
  src.onended=()=>{if(active[channel]?.src===src)delete active[channel]}
  active[channel]={src,gain}
@@ -29,14 +29,23 @@ function unlock(){
     .then(buffer=>{
      clips[name]=buffer
      if(name==='ride'||name==='rail')play(name,name,true)
-     else if(name==='board'&&!active.voice)play(name,'voice')
+     else if(name==='board'&&!testing&&!active.voice)play(name,'voice')
     }).catch(()=>{clips[name]=null})
   }
  }
  if(ctx.state!=='running')ctx.resume().catch(()=>{})
 }
 export const sound={
- unlock,
+ unlock(){testing=false;previewId++;unlock()},
+ preview(name){
+  if(muted)return
+  testing=true
+  const id=++previewId
+  unlock()
+  for(let k of ['rail','ride'])volume(k,0)
+  for(let k of ['voice','squawk','plop','boing'])active[k]?.src.stop()
+  Promise.resolve(clips[name]).then(()=>{if(id===previewId&&clips[name])play(name,'blast')})
+ },
  say(name){if(clips[name]?.duration&&!muted)play(name,'voice')},
  effect(name){
   if(muted||!clips[name])return

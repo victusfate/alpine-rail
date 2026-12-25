@@ -6,10 +6,21 @@ At 110 km/h the train bounces off the rails and hops back on. Call the seagull w
 
 | Control | Keyboard |
 |---|---|
+| Build a train | T |
+| Rainbow jump | J |
 | Power | W or ↑ |
 | Brake | S, ↓ or Space |
 | Bird / horn | B / H |
 | Camera / sound / pause | C / M / P |
+
+## Build a train
+
+Tap **Build a train** to pause the ride. Choose a picture, or tap the dice for a surprise. The five engines are playful interpretations of historic and modern trains. The Flying Dutchman takes its name from the British express.
+
+- Add up to four cars by tapping their pictures. Tap a minus above a car to remove it. The first car you add goes behind the engine.
+- Choose a caboose color and sticker. Select a horn to hear it. Changing engines also chooses a matching horn.
+- **Drive** saves the design on this device. **×** cancels your edits. **Original train** restores the red electric train.
+- Try **Jump** while parked or moving. Cycle through the camera views to see the engine from the front.
 
 ## Install
 

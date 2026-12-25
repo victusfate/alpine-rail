@@ -1,3 +1,4 @@
+import {makeStock} from './stock'
 import * as T from 'three'
 const {sin,cos,PI,abs,min,max,pow,sqrt}=Math, tau=2*PI
 let seed=4
@@ -398,7 +399,8 @@ function suitcase(i){
 }
 
 
-export function createWorld(canvas){
+const makeCar=makeStock(Batch,carriage,teddy)
+export function createWorld(canvas,config=null){
  const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(54,1,.17,2060)
@@ -433,6 +435,78 @@ export function createWorld(canvas){
  scene.add(bear.root,...bags,...flock,...drops)
  cars[0].add(...extra)
  let size=1
+ // Reuse the renderer for transparent, side-on portraits of the actual rolling stock.
+ const thumbs=new Map(),studio=new T.Scene()
+ studio.add(new T.HemisphereLight(0xffffff,0xb1bed5,2.05))
+ const key=new T.DirectionalLight(0xfff8ec,2.1)
+ key.position.set(-6,10,-5);studio.add(key)
+ const ortho=new T.OrthographicCamera(-7.55,7.55,3.5,-3.5,.1,60)
+ ortho.position.set(-25,4.5,-1.4);ortho.lookAt(0,2.62,0)
+ function dispose(car){
+  car.traverse(obj=>{obj.geometry?.dispose()
+   if(obj.material&&obj.material!==mat&&obj.material!==base&&!obj.material.map)obj.material.dispose()
+  })
+ }
+ function portrait(kind,cfg){
+  const id=kind==='tail'?kind+cfg.paint+'-'+cfg.badge:kind
+  if(thumbs.has(id))return thumbs.get(id)
+  const car=makeCar(kind,cfg);studio.add(car)
+  const rt=new T.WebGLRenderTarget(436,202,{samples:4})
+  rt.texture.colorSpace=T.SRGBColorSpace
+  renderer.setRenderTarget(rt);renderer.setClearColor(0,0);renderer.render(studio,ortho)
+  const pixels=new Uint8Array(436*202*4)
+  renderer.readRenderTargetPixels(rt,0,0,436,202,pixels)
+  renderer.setRenderTarget(null);renderer.setClearColor(0,1)
+  const portrait=document.createElement('canvas');portrait.width=436;portrait.height=202
+  const ctx=portrait.getContext('2d'),data=ctx.createImageData(436,202)
+  for(let y=0;y<202;y++)data.data.set(pixels.subarray(y*1744,(y+1)*1744),(201-y)*1744)
+  ctx.putImageData(data,0,0)
+  const src=portrait.toDataURL()
+  thumbs.set(id,src);studio.remove(car);dispose(car);rt.dispose()
+  return src
+ }
+ let offsets=[0,17.18,34.36],frontDistance=43.3
+ function assemble(cfg){
+  config=cfg
+  cars[0].remove(mess,rain,...extra)
+  scene.remove(...cars)
+  cars.forEach(dispose)
+  cars=cfg?['tail',...cfg.cars.slice().reverse(),cfg.engine].map(k=>makeCar(k,cfg)):[0,1,2].map(carriage)
+  offsets=[0]
+  for(let i=1;i<cars.length;i++){
+   const gap=cfg?(cars[i-1].userData.length+cars[i].userData.length)/2:17.18
+   offsets.push(offsets[i-1]+gap)
+  }
+  frontDistance=offsets.at(-1)+(cfg?7.35:8.94)
+  scene.add(...cars);cars[0].add(mess,rain,...extra)
+ }
+ if(config)assemble(config)
+ const cloudGeo=new T.IcosahedronGeometry(1,1)
+ const puffs=Array.from({length:9},()=>{
+  const puff=new T.Mesh(cloudGeo,new T.MeshBasicMaterial({color:0xfffaf1,transparent:true,depthWrite:false}))
+  scene.add(puff);return puff
+ })
+ const candy=[0xff414d,0xff9e13,0xffe037,0x32d685,0x3db6ff,0xa16afe]
+ const sparkGeo=new T.Shape()
+ for(let j=0;j<10;j++){
+  const a=j*PI/5,r=j%2?.47:1
+  sparkGeo[j?'lineTo':'moveTo'](sin(a)*r,cos(a)*r)
+ }
+ const starShape=new T.ShapeGeometry(sparkGeo)
+ const stars=Array.from({length:30},(_,i)=>{
+  const star=new T.Mesh(starShape,new T.MeshBasicMaterial({side:T.DoubleSide,color:i%3?0xffda30:white}))
+  scene.add(star);return star
+ })
+ const trails=candy.map(color=>{
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.BufferAttribute(new Float32Array(26*3),3))
+  let ind=[]
+  for(let i=0;i<24;i+=2)ind.push(i,i+1,i+2,i+2,i+1,i+3)
+  geo.setIndex(ind)
+  let trail=new T.Mesh(geo,new T.MeshBasicMaterial({side:T.DoubleSide,color,transparent:true,opacity:.93}))
+  trail.frustumCulled=false;scene.add(trail);return trail
+ })
+
  function resize(){
  let w=innerWidth,h=innerHeight
  renderer.setPixelRatio(min(devicePixelRatio,1.4,sqrt(1480000/(w*h))))
@@ -441,7 +515,7 @@ export function createWorld(canvas){
  size=max(1,min(1.5,1.1/camera.aspect))
  }
  resize();window.addEventListener('resize',resize)
- return function draw(s,mode,t,flight,splatted,scared,jump=-1,birdType=0,wave=false){
+ function draw(s,mode,t,flight,splatted,scared,jump=-1,birdType=0,wave=false,leap=-1){
  let idx=Math.floor((s-80)/80)
  for(let [i,m] of chunks)if(i<idx||i>idx+6){scene.remove(m);m.children.forEach(c=>c.geometry.dispose());chunks.delete(i)}
  for(let i=idx;i<=idx+6;i++)if(!chunks.has(i)){
@@ -449,11 +523,15 @@ export function createWorld(canvas){
  }
  bear.walk(s,t,wave)
  const bounce=jump<0?0:sin(PI*jump/4.6)
+ const air=leap<0?0:4*leap*(1-leap)
+ const lift=air*9.4
+ let l=s
  cars.forEach((car,j)=>{
- let l=advance(s,j*17.18)
+ if(j)l=advance(l,offsets[j]-offsets[j-1])
+ car.userData.turn?.(s)
  const hop=bounce*(1.56+1.12*abs(sin(jump*3.1-j*.55)))
- car.position.set(X(l)-bounce*(3.21-j*.78),hop,-l)
- car.rotation.set(.09*bounce*cos(jump*3+j),yaw(l)+(j===2?PI:0),bounce*(.3+.19*sin(jump*5+j)))
+ car.position.set(X(l)-bounce*(3.21-j*.78),hop+lift,-l)
+ car.rotation.set(.09*bounce*cos(jump*3+j)+air*(1-2*leap)*.32,yaw(l)+(!config&&j===2?PI:0),bounce*(.3+.19*sin(jump*5+j)))
  })
  signals.forEach((m,i)=>{
  let a=Math.floor((s+80)/180)*180+19+i*180
@@ -463,17 +541,29 @@ export function createWorld(canvas){
  light.position.copy(light.target.position).add(new T.Vector3(-57,77,42))
  let x=mode===0?-5.2:mode===1?0:-12,dist=mode===0?21.3*size:mode===1?-43.03:24*size,h=mode===0?6.93*size:mode===1?3.34:15*size
  camera.position.set(x-bounce*3,h+bounce*3,dist+bounce*4).applyAxisAngle(new T.Vector3(0,1,0),yaw(s)).add(new T.Vector3(X(s),0,-s))
- if(mode===1){const front=advance(s,43.3);camera.position.set(X(front),h,-front)}
+ const front=advance(l,frontDistance-offsets.at(-1))
+ if(mode===1)camera.position.set(X(front),h,-front)
+ if(mode===3){
+  camera.position.set(-9.5*size,4.3*size,-12*size).applyAxisAngle(new T.Vector3(0,1,0),yaw(l)).add(cars.at(-1).position)
+  camera.lookAt(X(l),2.65,-l-1)
+ }
+ if(air>0){
+  camera.position.set(-5.2-air*23*size,6.93*size+lift*1.29,21.3*size-air*8).applyAxisAngle(new T.Vector3(0,1,0),yaw(s)).add(new T.Vector3(X(s),0,-s))
+  let focus=advance(s,air*6)
+  camera.lookAt(X(focus),lift+2.15,-focus)
+ }
  camera.rotation.order='YXZ'
- camera.rotation.y=mode===1?yaw(s+46):yaw(s)-(mode===0?.215:.346)
+ if(mode!==3&&!air){
+ camera.rotation.y=mode===1?yaw(front+4):yaw(s)-(mode===0?.215:.346)
  camera.rotation.x=mode===1?-.072:mode===0?-.149:-.382
+ }
  hills.position.set(camera.position.x,0,camera.position.z);sky.position.copy(camera.position)
  gull.visible=flight>=0&&flight<6
  drop.visible=flight>2.36&&flight<3.16&&!scared
  let a=flight-2.36,evade=scared?max(0,flight-scared):0
- let point=new T.Vector3(0,4.096,3.97)
+ let point=config?new T.Vector3(0,4.08,2.72):new T.Vector3(0,4.096,3.97)
  gull.position.copy(point).add(new T.Vector3(a*4,3+.57*a*a+evade*5,a*-1.8))
- if(mode===1)gull.position.z-=54
+ if(mode===1)gull.position.z-=frontDistance+11
  gull.rotation.y=-1.1;gull.rotation.z=sin(t*2)*.16
  gull.children[1].rotation.z=sin(t*11)*.42;gull.children[2].rotation.z=-sin(t*11)*.42
  gull.position.applyMatrix4(cars[0].matrix.compose(cars[0].position,cars[0].quaternion,cars[0].scale))
@@ -490,7 +580,7 @@ export function createWorld(canvas){
  mess.scale.setScalar(birdType===1?1.58:1)
  for(let j=0;j<2;j++){
   const k=j?1:-1
-  const offset=new T.Vector3(k*.63,0,k*2.2)
+  const offset=new T.Vector3(k*(config?.84:.63),config&&k<0?1.19:0,k*(config?1.31:2.2))
   const friend=flock[j]
   friend.visible=gull.visible&&birdType===2
   friend.position.copy(gull.position).add(new T.Vector3(k*3.85,.66,k*2.2).applyQuaternion(cars[0].quaternion))
@@ -516,7 +606,37 @@ export function createWorld(canvas){
   bag.rotation.set(f*7+i,f*5,f*11)
   bag.scale.setScalar(min(1,loft*4))
  })
+ const engine=cars.at(-1)
+ puffs.forEach((p,i)=>{
+  p.visible=!!engine.userData.steam&&mode!==1
+  if(!p.visible)return
+  let age=(i/9+t*.47)%1
+  p.position.set(.46*sin(i)*age,5.2+4.6*age,-5.29+7.2*age)
+  p.position.applyQuaternion(engine.quaternion).add(engine.position)
+  p.material.opacity=.7*(1-age);p.scale.setScalar(.34+age*1.1)
+ })
+ stars.forEach((star,i)=>{
+  star.visible=air>0
+  if(!star.visible)return
+  const a=i*2.4+leap*2.8
+  star.position.set((4+i%6)*cos(a),1.9+(4+i%5)*sin(a),4-i%11*2).applyAxisAngle(new T.Vector3(0,1,0),yaw(s)).add(cars[0].position)
+  star.quaternion.copy(camera.quaternion);star.rotateZ(a*2)
+  star.scale.setScalar(air*(.21+.18*(i%3)))
+ })
+ trails.forEach((trail,i)=>{
+  trail.visible=air>0
+  if(!trail.visible)return
+  let pos=trail.geometry.attributes.position
+  for(let j=0;j<=12;j++){
+   const f=j/12
+   const back=advance(s,-(config?4.5:7)-f*14*air)
+   for(let edge=0;edge<2;edge++)pos.setXYZ(j*2+edge,X(back)+(i+edge-3)*.58,lift*(1-.89*f*f)+1.02+(i+edge-3)*.42,-back)
+  }
+  pos.needsUpdate=true
+ })
  renderer.render(scene,camera)
  }
+ draw.assemble=assemble;draw.portrait=portrait
+ return draw
 }
 

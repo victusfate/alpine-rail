@@ -1,3 +1,5 @@
+import {workshop} from './builder'
+import {readTrain} from './stock'
 import {createWorld,stops} from './world'
 import {sound} from './sound'
 import qrcode from 'qrcode-generator'
@@ -28,6 +30,7 @@ for(let j=0;j<=120;j+=5){
  if(j%20===0)marks+='<text x="'+x+'" y="'+(y+4)+'" text-anchor="middle" fill="#ddeaf3" font-size="11">'+j+'</text>'
 }
 $('gauge').innerHTML=marks+'<circle id="pin" r="5" fill="#ffce37"/>'
+let train=readTrain(),leap=-1,building=false,showEngine=false
 let waveUntil=0,jump=-1,approach='',assisted=true,birdType=0,poops=0,beardUntil=0,brakeTap=false
 const unlock=sound.unlock
 let muted=false,paused=false,drive=false,brake=false,mode=0,s=0,v=0,t=0,leg=0,score=0,penalty=0,dwell=0,flight=-1,scared=0,splat=false,nextBird=11,tip='',until=0,bonus=0,install
@@ -48,21 +51,27 @@ for(let id of ['power','brake']){
 }
 $('sound').onclick=()=>{muted=sound.toggle();$('sound').innerHTML=icon(muted?'mute':'sound')}
 $('horn').onclick=()=>{
- unlock();waveUntil=t+3;sound.effect('blast')
+ unlock();waveUntil=t+3;showEngine=false;sound.effect(train?.horn||'blast')
  if(flight>=0&&flight<2.36&&!scared){scared=flight||.001;say("Phew! Nice save, driver!")}
  else if(flight<0)say('Toot toot! All aboard!',1.6)
 }
 function call(){
- if(flight>=0&&flight<4.15||jump>=0)return
- birdType=[0,1,2,0,0][poops%5]
+ if(flight>=0&&flight<4.15||jump>=0||leap>=0)return
+ showEngine=false;birdType=[0,1,2,0,0][poops%5]
  sound.effect('squawk')
  flight=0;scared=0;splat=false;nextBird=t+35;mode=0;say('Seagull! Honk to scare it off!',2.36)
 }
 $('call').onclick=()=>{unlock();call()}
-$('cam').onclick=()=>{mode=(mode+1)%3;say(['Chase view','Driver’s view','High view'][mode],1.5)}
+$('cam').onclick=()=>{showEngine=false;mode=(mode+1)%4;say(['Chase view','Driver’s view','High view','Engine view'][mode],1.5)}
+$('leap').onclick=()=>{
+ if(paused||leap>=0||jump>=0)return
+ unlock();leap=0;flight=-1;showEngine=false;mode=0;sound.effect('boing')
+ if(!approach&&!dwell)say('Rainbow jump!',2.75)
+}
 function resume(){if(leg>=3){reset();return}paused=false;$('overlay').hidden=true;$('hud').inert=false;unlock()}
 function reset(){
- leg=s=v=score=t=penalty=dwell=mode=scared=until=bonus=0;flight=-1;nextBird=11;splat=false;approach='';jump=-1;poops=beardUntil=waveUntil=0;brakeTap=false;resume()
+ showEngine=false
+ leg=s=v=score=t=penalty=dwell=mode=scared=until=bonus=0;flight=-1;nextBird=11;splat=false;approach='';jump=leap=-1;poops=beardUntil=waveUntil=0;brakeTap=false;resume()
 }
 function modal(title,body,buttons){
  paused=true;release();sound.pause();$('hud').inert=true;$('overlay').hidden=false
@@ -77,7 +86,7 @@ $('pause').onclick=()=>modal('Paused','<p>'+score+' points · Stop '+(leg+1)+' o
  assisted=!assisted;approach='';brakeTap=false
  e.target.textContent='Station help · '+(assisted?'On':'Off')
  }],['Music · '+(sound.music?'On':'Off'),e=>{e.target.textContent='Music · '+(sound.toggleMusic()?'On':'Off')}],['How to play',$('help').onclick],...installBtns(),['Restart route',reset]])
-$('help').onclick=()=>modal('How to play','<ul><li>Hold <b>Power</b> (W or ↑) to accelerate. Release to coast.</li><li>Let go of yellow at the station call. Tap the glowing <b>red brake</b>. Uncle Rob helps you stop, even if you miss it!</li><li>At 110 km/h the train bounces off the rails and hops back on. Watch for the flying suitcases!</li><li>Honk for a wave from the teddy bear! Call the <b>Bird</b> (B). Honk (H) before it poops, or enjoy the splat!</li><li>Pause to change music or switch off station help for manual stops. In manual mode hold Brake (S, ↓ or Space) to stop within 15 m. C switches views. M toggles sound.</li></ul>'+installHelp,[['Let’s go!',resume],...installBtns()])
+$('help').onclick=()=>modal('How to play','<ul><li>Tap <b>Build a train</b> (T). Pick an engine, add cars, paint the caboose and choose a horn. Tap Drive to save. Try <b>Jump</b> (J) for a rainbow leap.</li><li>Hold <b>Power</b> (W or ↑) to accelerate. Release to coast.</li><li>Let go of yellow at the station call. Tap the glowing <b>red brake</b>. Uncle Rob helps you stop, even if you miss it!</li><li>At 110 km/h the train bounces off the rails and hops back on. Watch for the flying suitcases!</li><li>Honk for a wave from the teddy bear! Call the <b>Bird</b> (B). Honk (H) before it poops, or enjoy the splat!</li><li>Pause to change music or switch off station help for manual stops. In manual mode hold Brake (S, ↓ or Space) to stop within 15 m. C switches views. M toggles sound.</li></ul>'+installHelp,[['Let’s go!',resume],...installBtns()])
 $('share').onclick=()=>{
  let url=location.hostname.endsWith('preview.chatgpt.site')?'https://victusfate.github.io/alpine-rail/':new URL('./',location.href).href,qr=qrcode(0,'M');qr.addData(url);qr.make()
  modal('Share the ride',qr.createImgTag(5,20,'Scan to play')+'<input readonly aria-label="Game link">'+installHelp,[
@@ -86,10 +95,11 @@ $('share').onclick=()=>{
 }
 window.onkeydown=e=>{
  let key=e.key.toLowerCase()
+ if(building){if(key==='escape')$('closeShed').click();return}
  if(key==='escape'||key==='p'){if(!e.repeat)(paused?(leg>=3?reset():resume()):$('pause').click());return}
  if(paused)return
  if(['w','s','arrowup','arrowdown',' '].includes(key)){e.preventDefault();pedal(key==='w'||key==='arrowup'?'power':'brake',true)}
- let id={b:'call',h:'horn',c:'cam',m:'sound'}[key];if(id&&!e.repeat)$(id).click()
+ let id={j:'leap',t:'build',b:'call',h:'horn',c:'cam',m:'sound'}[key];if(id&&!e.repeat)$(id).click()
 }
 window.onkeyup=e=>{let k=e.key.toLowerCase();if(['w','arrowup'].includes(k))pedal('power',false);if(['s','arrowdown',' '].includes(k))pedal('brake',false)}
 window.onblur=release
@@ -134,19 +144,26 @@ function move(dt){
  v=Math.min(110/3.6,Math.max(0,v+dt*(brake?-2.55:drive?2.42-v*.038:-.075-v*.004)))
  if(v===0||distance>brakingDistance+9*v)approach=''
  if(v*3.6>=110){
-  jump=0;mode=0;flight=-1;approach='';v=110/3.6
+  jump=0;leap=-1;mode=0;flight=-1;approach='';v=110/3.6
   sound.effect('boing');sound.say('whoa')
  }
  s+=v*dt
 }
 function update(dt){
  t+=dt
+ if(s>16)showEngine=false
+ if(leap>=0){
+  leap+=dt/2.75
+  if(leap>=1)leap=-1
+ }
+ $('leap').disabled=leap>=0||jump>=0
  if(dwell>0){
  dwell-=dt
  if(dwell<=0){
  dwell=0
  leg++;penalty=0;until=0
  if(leg===3){
+ leap=-1
  modal('End of the line!','<p>You reached all three stations with Uncle Rob.</p><h1>'+score+' / 300</h1><p>'+(score>240?'Fantastic driving!':'Try stopping closer to each marker for more points.')+'</p>',[['Drive again',reset],['Share the game',$('share').onclick]])
  return
  }
@@ -193,25 +210,47 @@ function update(dt){
  $('speech').textContent=dwell?'Nice stop! '+score+' points so far.':jump>=0?'My luggage is flying!':approach==='stopping'?'I’ll help you stop!':red?(assisted?'Tap the red brake!':'Hold the red brake!'):approach?'Station ahead!':over?'Slow down to '+stop.limit+' km/h!':until>t?tip:v===0?'Hold Power to get rolling!':d<60?'Easy now. Stop within 15 m.':brake?'Braking… '+Math.ceil(v*v/5.1)+' m to stop.':v*3.6>stop.limit-7?'Release Power to coast.':'Next up, '+stop.name+'!'
 }
 let draw
-try{draw=createWorld($('world'))}catch(e){$('splash').textContent='This train needs WebGL 2. Try a recent version of Safari or Chrome.';throw e}
+try{draw=createWorld($('world'),train)}catch(e){$('splash').textContent='This train needs WebGL 2. Try a recent version of Safari or Chrome.';throw e}
+const openBuilder=workshop(draw,train,(keep,cfg)=>{
+ building=false
+ if(keep){
+  train=cfg;draw.assemble(train);mode=0;showEngine=!!train&&v===0&&s===0
+  if(jump<0){flight=-1;splat=false;leap=-1}
+  if(!approach)say('All aboard!',2)
+ }
+ dirty=true;resume()
+})
+$('build').onclick=()=>{
+ if(paused||building)return
+ paused=building=true;release();sound.pause();$('hud').inert=true;openBuilder()
+}
 let last=performance.now(),dirty=true,drawnAt=-1
 window.addEventListener('resize',()=>dirty=true)
 function animate(now){
  let dt=Math.max(0,Math.min(.14,(now-last)/1000));last=now
  if(!paused){
- let change=now-drawnAt>125||v!==0||drive||flight>=0||jump>=0||animate.jump!==jump||mode!==animate.mode||dirty||animate.s!==s
+ let change=leap>=0||animate.leap!==leap||now-drawnAt>125||v!==0||drive||flight>=0||jump>=0||animate.jump!==jump||mode!==animate.mode||dirty||animate.s!==s
  update(dt)
- if(change||flight>=0||splat!==animate.splat){draw(s,jump>=0?0:mode,t,flight,splat,scared,jump,birdType,t<waveUntil);drawnAt=now;animate.jump=jump;dirty=false;animate.splat=splat;animate.mode=mode;animate.s=s;$('splash').hidden=true}
+ if(change||flight>=0||splat!==animate.splat){draw(s,jump>=0||leap>=0?0:showEngine?3:mode,t,flight,splat,scared,jump,birdType,t<waveUntil,leap);drawnAt=now;animate.leap=leap;animate.jump=jump;dirty=false;animate.splat=splat;animate.mode=mode;animate.s=s;$('splash').hidden=true}
  }
  requestAnimationFrame(animate)
 }
 requestAnimationFrame(animate)
 if('serviceWorker' in navigator){
  const hadController=!!navigator.serviceWorker.controller
+ let pending=false,reloading=false
+ function maybeUpgrade(){
+  if(pending&&!reloading&&!document.hidden&&s===0&&v===0&&!drive&&flight<0&&jump<0&&leap<0&&!paused){
+   reloading=true;location.reload()
+  }
+ }
  navigator.serviceWorker.addEventListener('controllerchange',()=>{
-  if(hadController&&s===0&&!drive&&flight<0&&!paused)location.reload()
+  pending=hadController;maybeUpgrade()
  })
  navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(reg=>{
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden)reg.update().catch(()=>{})})
+  const check=()=>{if(!document.hidden){maybeUpgrade();reg.update().catch(()=>{})}}
+  document.addEventListener('visibilitychange',check)
+  window.addEventListener('pageshow',check)
+  setInterval(check,90000)
  }).catch(console.error)
 }
