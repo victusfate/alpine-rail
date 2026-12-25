@@ -4,6 +4,7 @@ let seed=4
 const rand=()=> (seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296
 const pick=a=>a[Math.floor(rand()*a.length)]
 const X=s=>-38*cos(s/92)+17*sin(s/145)
+const advance=(s,d)=>s+d*cos(yaw(s+d*.5))
 const yaw=s=>-Math.atan((X(s+1)-X(s-1))/2)
 const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,flatShading:true})
 const base=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})
@@ -144,7 +145,7 @@ function panorama(){
  for(let i=0;i<n;i++){
  let a=i*tau/n,p=j/rows,u=a+sin(a*14+k)*.012*p+(rand()-.5)*.014
  let peak=sin(a*8+1+k*1.5)*.27+sin(a*17+k*13)*.21+sin(a*34-2*k)*.094+rand()*.073
- let height=[278,163,83][k]*(1+peak)
+ let height=[232,140,75][k]*(1+peak)
  let len=r*(.68+p*.38+.028*sin(a*45)+.048*rand())
  let y=-42+(height+42)*p+(rand()-.5)*23
  row.push([sin(u)*len,y,-cos(u)*len])
@@ -152,7 +153,7 @@ function panorama(){
  if(j)for(let i=0;i<n;i++){
  let m=(i+1)%n
  for(let [a,b1,c] of [[prev[i],row[i],row[m]],[prev[i],prev[m],row[m]]]){
- let h=(a[1]+b1[1]+c[1])/3, snow=h>175+rand()*55&&k===0||h>182+rand()*36&&k===1
+ let h=(a[1]+b1[1]+c[1])/3, snow=h>152+rand()*55&&k===0||h>182+rand()*36&&k===1
  let t=snow?0xf5fbff:k===0?0x8196b2:k===1?h>99?0x6884a0:0x48748a:h>60?0x347165:0x498761
  b.tri(a,b1,c,t,.84+rand()*.18)
  }}
@@ -170,10 +171,15 @@ function panorama(){
 export const stops=[{name:'Linden Bay',s:640,limit:80},{name:'Pine Ridge',s:1470,limit:90},{name:'Summit Park',s:2450,limit:100}]
 const station=s=>stops.find(q=>s>q.s-52&&s<q.s+92)
 function ground(s,x){
+ if(x>7){
+ let start=Math.floor(s/4)*4
+ if(start!==s)return T.MathUtils.lerp(ground(start,x),ground(start+4,x),(s-start)/4)
+ }
+
  let v=abs(x)
  if(x<0)return -.45-max(0,v-5)*(.48+.17*cos(s*.031)) + (v>5&&v<40&&s>325&&s<510?min(8,(v-5)*.41)*min(1,(s-325)/30,(510-s)/30):0)
  let f=max(0,min(1,...stops.map(q=>(abs(s-q.s-20)-73)/26)))
- return -.45+max(0,v-6)*(.53+.22*sin(s*.043)+.135*sin(s*.091+x*.25))*f
+ return -.45+max(0,v-6)*(.43+.13*sin(s*.043)+.085*sin(s*.091+x*.25))*f
 }
 function segment(start){
  seed=43211+start
@@ -250,11 +256,11 @@ function segment(start){
  }
  for(let j=0;j<6;j++){
  let s=start+rand()*80,x=-9-rand()*11
- if(abs(s-15)<29||abs(s%270)<60)continue
+ if(abs(s-15)<29||abs(s%270)<60||x>-12)continue
  pine(b,...pos(s,x,ground(s,x)-.9),6+rand()*8)
  }
  // Far shore and villages
- let bank=s=>-253+sin(s*.016)*31+sin(s*.039)*15
+ let bank=s=>-170+sin(s*.016)*31+sin(s*.039)*15
  for(let s=start;s<end;s+=8){
  for(let [x,y,h,H] of [[0,21,-11,-6],[21,85,-6,10],[85,185,10,28]]){
  far.q([bank(s)-x,h,-s],[bank(s)-y,H,-s],[bank(s+8)-y,H,-s-8],[bank(s+8)-x,h,-s-8],0x73a952)
@@ -264,10 +270,10 @@ function segment(start){
  }
  if(start%320===0)house(far,bank(start)-39,-1,-start,6,true)
  for(let j=0;j<166;j++){
- let x=-rand()*295,u=start+rand()*80
+ let x=-rand()*185,u=start+rand()*80
  fx.tri([x,-8.945,-u],[x-1-rand()*11,-8.94,-u],[x-1,-8.945,-u-rand()*.85],pick([0x82e1ec,0x46b9d5,0x8cdde9,0x3aafd0]))
  }
- let x=-96-rand()*85,z=-start-37
+ let x=-74-rand()*45,z=-start-37
  far.box(x,-8.56,z,5,.94,1.9,white);far.tri([x,-8,z],[x,1,z],[x+4,-8,z],white);far.tri([x-.29,-8,z],[x-.29,-.6,z],[x-2.5,-8,z],red)
  let group=new T.Group(),fm=far.mesh();fm.castShadow=false;group.add(b.mesh(),fm,fx.mesh(base))
  return group
@@ -314,10 +320,10 @@ function bird(){
 
 export function createWorld(canvas){
  const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
- renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap
+ renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(54,1,.17,2060)
  const light=new T.DirectionalLight(0xfff0ce,2.26)
- light.castShadow=true;light.shadow.mapSize.set(1536,1536)
+ light.castShadow=true;light.shadow.mapSize.set(1024,1024)
  Object.assign(light.shadow.camera,{left:-54,right:54,bottom:-54,top:54,near:2,far:225})
  light.shadow.bias=-.00023;light.shadow.normalBias=.046
  scene.add(light,light.target,new T.HemisphereLight(0xe6f4ff,0xb9c1ce,1.7))
@@ -358,7 +364,7 @@ export function createWorld(canvas){
  let m=segment(i*80);chunks.set(i,m);scene.add(m)
  }
  cars.forEach((car,j)=>{
- let l=s+j*17.2
+ let l=advance(s,j*17.18)
  car.position.set(X(l),0,-l);car.rotation.y=yaw(l)+(j===2?PI:0)
  })
  signals.forEach((m,i)=>{
@@ -367,11 +373,12 @@ export function createWorld(canvas){
  })
  light.target.position.set(X(s+20),0,-s-20)
  light.position.copy(light.target.position).add(new T.Vector3(-57,77,42))
- let x=mode===0?-5.2:mode===1?0:-12,dist=mode===0?20*size:mode===1?-43.03:24*size,h=mode===0?7.05*size:mode===1?3.34:15*size
+ let x=mode===0?-5.2:mode===1?0:-12,dist=mode===0?21.3*size:mode===1?-43.03:24*size,h=mode===0?6.93*size:mode===1?3.34:15*size
  camera.position.set(x,h,dist).applyAxisAngle(new T.Vector3(0,1,0),yaw(s)).add(cars[0].position)
+ if(mode===1){const front=advance(s,43.3);camera.position.set(X(front),h,-front)}
  camera.rotation.order='YXZ'
  camera.rotation.y=mode===1?yaw(s+46):yaw(s)-(mode===0?.215:.346)
- camera.rotation.x=mode===1?-.072:mode===0?-.186:-.382
+ camera.rotation.x=mode===1?-.072:mode===0?-.149:-.382
  hills.position.set(camera.position.x,0,camera.position.z);sky.position.copy(camera.position)
  gull.visible=flight>=0&&flight<6
  drop.visible=flight>2.36&&flight<3.16&&!scared

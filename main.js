@@ -57,7 +57,7 @@ function call(){
 }
 $('call').onclick=call
 $('cam').onclick=()=>{mode=(mode+1)%3;say(['Chase view','Driver’s view','High view'][mode],1.5)}
-function resume(){paused=false;$('overlay').hidden=true;$('hud').inert=false;unlock()}
+function resume(){if(leg>=3){reset();return}paused=false;$('overlay').hidden=true;$('hud').inert=false;unlock()}
 function reset(){
  leg=s=v=score=t=penalty=dwell=mode=scared=until=bonus=0;flight=-1;nextBird=11;splat=false;resume()
 }
@@ -69,13 +69,13 @@ function modal(title,body,buttons){
 }
 let installHelp='<p><b>Install on iPad</b><br>In Safari, tap Share → Add to Home Screen → Add. Keep Open as Web App on if shown.</p><p><b>Install on Android</b><br>In Chrome, tap ⋮ → Add to Home screen → Install.</p>'
 function installBtns(){return install?[['Install Alpine Rail',async()=>{await install.prompt();install=null;resume()}]]:[]}
-window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();install=e})
+window.addEventListener('beforeinstallprompt',e=>{install=e})
 $('pause').onclick=()=>modal('Paused','<p>'+score+' points · Stop '+(leg+1)+' of 3 · '+stops[leg].name+'</p>',[['Resume',resume],['How to play',$('help').onclick],...installBtns(),['Restart route',reset]])
 $('help').onclick=()=>modal('How to play','<ul><li>Hold <b>Power</b> (W or ↑) to accelerate. Release to coast.</li><li>Watch the red speed limit sign. Speeding costs points.</li><li>Hold <b>Brake</b> (S, ↓ or Space) when Uncle Rob says to. Stop within 15 m of the marker at all three stations. Closer stops score more.</li><li>Call the <b>Bird</b> (B). Honk (H) before it poops, or enjoy the splat!</li><li>C switches views. P pauses. M toggles sound.</li></ul>'+installHelp,[['Let’s go!',resume],...installBtns()])
 $('share').onclick=()=>{
- let url=new URL('./',location.href).href,qr=qrcode(0,'M');qr.addData(url);qr.make()
+ let url=location.hostname.endsWith('preview.chatgpt.site')?'https://victusfate.github.io/alpine-rail/':new URL('./',location.href).href,qr=qrcode(0,'M');qr.addData(url);qr.make()
  modal('Share the ride',qr.createImgTag(5,20,'Scan to play')+'<input readonly aria-label="Game link">'+installHelp,[
- [navigator.share?'Share game':'Copy link',async e=>{try{if(navigator.share)await navigator.share({title:'Alpine Rail',url});else{await navigator.clipboard.writeText(url);e.target.textContent='Copied!'}}catch{document.querySelector('input').select()}}],...installBtns(),['Back to train',resume]])
+ [navigator.share?'Share game':'Copy link',async e=>{try{if(navigator.share)await navigator.share({title:'Alpine Rail',url});else{await navigator.clipboard.writeText(url);e.target.textContent='Copied!'}}catch{document.querySelector('input').select()}}],...installBtns(),[leg>=3?'Drive again':'Back to train',resume]])
  document.querySelector('input').value=url
 }
 window.onkeydown=e=>{
@@ -97,6 +97,7 @@ function update(dt){
  if(dwell>0){
  dwell-=dt
  if(dwell<=0){
+ dwell=0
  leg++;penalty=0;until=0
  if(leg===3){
  modal('End of the line!','<p>You reached all three stations with Uncle Rob.</p><h1>'+score+' / 300</h1><p>'+(score>240?'Fantastic driving!':'Try stopping closer to each marker for more points.')+'</p>',[['Drive again',reset],['Share the game',$('share').onclick]])
@@ -107,7 +108,7 @@ function update(dt){
  v=Math.max(0,Math.min(120/3.6,v+dt*(brake?-2.55:drive?2.42-v*.038:-.075-v*.004)))
  s+=v*dt
  }
- let stop=stops[leg],d=stop.s-s,over=v*3.6>stop.limit+.5,slow=d<=v*v/5.1+v*1.05&&v>.3
+ let stop=stops[leg],d=stop.s-s,over=v*3.6>stop.limit+.5,slow=d<=v*v/5.1+Math.min(v*.58,12)&&v>.3
  if(over)penalty=Math.min(50,penalty+dt*2)
  if(d < -15){
  modal('Past the platform','<p>Brake a little earlier at '+stop.name+'. Let’s try the last 200 metres again!</p>',[['Retry approach',()=>{s=stop.s-200;v=16;until=0;resume()}],['Restart route',reset]])
@@ -140,7 +141,7 @@ function animate(now){
  if(!paused){
  let change=v!==0||drive||flight>=0||mode!==animate.mode||dirty||animate.s!==s
  update(dt)
- if(change||flight>=0){draw(s,mode,t,flight,splat,scared);dirty=false;animate.mode=mode;animate.s=s;$('splash').hidden=true}
+ if(change||flight>=0||splat!==animate.splat){draw(s,mode,t,flight,splat,scared);dirty=false;animate.splat=splat;animate.mode=mode;animate.s=s;$('splash').hidden=true}
  }
  requestAnimationFrame(animate)
 }

@@ -1,4 +1,4 @@
-const cacheName='alpine-rail-3cfa6f9519cfbac8'
+const cacheName='alpine-rail-25a0bfb25a6e658c'
 const files=["./","index.html","app.webmanifest","rail.mp3","blast.mp3","rob.svg","icon-192.png","icon-512.png","touch.png","inter.woff2","game.js"]
 self.addEventListener('install',e=>e.waitUntil((async()=>{
  const cache=await caches.open(cacheName)

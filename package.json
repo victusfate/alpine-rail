@@ -3,7 +3,8 @@
   "version": "1.0.0",
   "description": "",
   "scripts": {
-    "build": "node build.cjs"
+    "build": "node build.cjs",
+    "test": "node test.cjs"
   },
   "keywords": [],
   "author": "",
