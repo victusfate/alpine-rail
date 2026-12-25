@@ -1,0 +1,42 @@
+name: Build Alpine Rail for iOS
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/ios.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: npm ci && npm test && npm run build && npx cap sync ios
+      - name: Build for iPhone and iPad without signing
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath ios/App/build \
+            CODE_SIGNING_ALLOWED=NO build
+          cd ios/App/build/Build/Products/Release-iphoneos
+          cmp App.app/public/game.js "$GITHUB_WORKSPACE/docs/game.js"
+          ditto -c -k --keepParent App.app "$GITHUB_WORKSPACE/AlpineRail-iOS-unsigned.zip"
+      - name: Build for Simulator
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath ios/App/build \
+            CODE_SIGNING_ALLOWED=NO build
+          cd ios/App/build/Build/Products/Debug-iphonesimulator
+          ditto -c -k --keepParent App.app "$GITHUB_WORKSPACE/AlpineRail-Simulator.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AlpineRail-iOS
+          path: AlpineRail-*.zip
+          if-no-files-found: error
