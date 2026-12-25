@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Alpine Rail</string>
+    <string name="title_activity_main">Alpine Rail</string>
+    <string name="package_name">io.github.victusfate.alpinerail</string>
+    <string name="custom_url_scheme">io.github.victusfate.alpinerail</string>
+</resources>

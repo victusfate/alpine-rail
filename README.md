@@ -39,6 +39,8 @@ Tap **Build a train** to pause the ride. Choose a picture, or tap the dice for a
 
 ## Install
 
+For native apps see the [iPhone, iPad and Android build guide](MOBILE.md).
+
 Open the game online once to download the offline files.
 
 - iPad and iPhone users can open the game in Safari, tap Share, then Add to Home Screen. Enable Open as Web App if offered.

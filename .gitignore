@@ -1,3 +1,20 @@
 node_modules/
 public/
 horn.mp3
+
+# Store credentials and generated packages
+*.jks
+*.keystore
+*.p12
+*.p8
+*.mobileprovision
+*.ipa
+*.xcarchive
+*.cer
+key.properties
+keystore.properties
+google-services.json
+GoogleService-Info.plist
+.env
+.env.*
+.DS_Store

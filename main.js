@@ -4,6 +4,7 @@ import {readTrain} from './stock'
 import {createWorld,stops} from './world'
 import {sound} from './sound'
 import qrcode from 'qrcode-generator'
+const nativeApp=!!window.Capacitor?.isNativePlatform?.()
 const $=id=>document.getElementById(id)
 const icons={
 train:'<rect x="5" y="3" width="14" height="16" rx="4"/><path d="M5 12h14M5 7h14M8 19l-2 3m10-3 2 3M9 15.5h.2m5.6 0h.2"/>',
@@ -130,7 +131,7 @@ function modal(title,body,buttons){
  buttons.forEach(([label,fn],i)=>{let el=document.createElement('button');el.innerText=label;el.onclick=fn;if(!i)el.className='main';$('modal').append(el)})
  $('modal').scrollTop=0
 }
-let installHelp='<p><b>Install on iPad</b><br>In Safari, tap Share → Add to Home Screen → Add. Keep Open as Web App on if shown.</p><p><b>Install on Android</b><br>In Chrome, tap ⋮ → Add to Home screen → Install.</p>'
+let installHelp=nativeApp?'':'<p><b>Install on iPad</b><br>In Safari, tap Share → Add to Home Screen → Add. Keep Open as Web App on if shown.</p><p><b>Install on Android</b><br>In Chrome, tap ⋮ → Add to Home screen → Install.</p>'
 function installBtns(){return install?[['Install Alpine Rail',async()=>{await install.prompt();install=null;resume()}]]:[]}
 window.addEventListener('beforeinstallprompt',e=>{install=e})
 $('pause').onclick=()=>modal('Paused','<p>'+score+' points · Stop '+(leg+1)+' of 3 · '+stops[leg].name+'</p>',[['Resume',resume],['Choose a level',showLevels],['Station help · '+(assisted?'On':'Off'),e=>{
@@ -139,7 +140,7 @@ $('pause').onclick=()=>modal('Paused','<p>'+score+' points · Stop '+(leg+1)+' o
  }],['Music · '+(sound.music?'On':'Off'),e=>{e.target.textContent='Music · '+(sound.toggleMusic()?'On':'Off')}],['How to play',$('help').onclick],...installBtns(),['Restart route',reset]])
 $('help').onclick=()=>modal('How to play','<ul><li>Tap <b>Levels</b> (L) to choose a ride. Picking a different level starts a new trip with your train.</li><li>Tap <b>Build a train</b> (T). Pick an engine, add cars, paint the caboose and choose a horn. Tap Drive to save. Try <b>Jump</b> (J) for a rainbow leap.</li><li>Hold <b>Power</b> (W or ↑) to accelerate. Release to coast.</li><li>Let go of yellow at the station call. Tap the glowing <b>red brake</b>. Uncle Rob helps you stop, even if you miss it!</li><li>At 110 km/h the train bounces off the rails and hops back on. Watch for the flying suitcases!</li><li>Honk for a wave from the teddy bear! Call the <b>Bird</b> (B). Honk (H) before it poops, or enjoy the splat!</li><li>Pause to change music or switch off station help for manual stops. In manual mode hold Brake (S, ↓ or Space) to stop within 15 m. C switches views. M toggles sound.</li></ul>'+installHelp,[['Let’s go!',resume],...installBtns()])
 $('share').onclick=()=>{
- let url=location.hostname.endsWith('preview.chatgpt.site')?'https://victusfate.github.io/alpine-rail/':new URL('./',location.href).href,qr=qrcode(0,'M');qr.addData(url);qr.make()
+ let url=nativeApp||location.hostname.endsWith('preview.chatgpt.site')?'https://victusfate.github.io/alpine-rail/':new URL('./',location.href).href,qr=qrcode(0,'M');qr.addData(url);qr.make()
  modal('Share the ride',qr.createImgTag(5,20,'Scan to play')+'<input readonly aria-label="Game link">'+installHelp,[
  [navigator.share?'Share game':'Copy link',async e=>{try{if(navigator.share)await navigator.share({title:'Alpine Rail',url});else{await navigator.clipboard.writeText(url);e.target.textContent='Copied!'}}catch{document.querySelector('input').select()}}],...installBtns(),[leg>=3?'Drive again':'Back to train',resume]])
  document.querySelector('input').value=url
@@ -307,7 +308,7 @@ function animate(now){
  requestAnimationFrame(animate)
 }
 requestAnimationFrame(animate)
-if('serviceWorker' in navigator){
+if(!nativeApp&&'serviceWorker' in navigator){
  const hadController=!!navigator.serviceWorker.controller
  let pending=false,reloading=false
  function maybeUpgrade(){

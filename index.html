@@ -8,7 +8,10 @@
 <style>
 @font-face{font-family:Inter;src:url(inter.woff2)}
 *{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
-:root{--y:#ffcf38;--panel:#0c1c2ded;--g:clamp(17px,2.6vw,42px);--t:max(var(--g),env(safe-area-inset-top));--b:max(var(--g),env(safe-area-inset-bottom))}
+:root{--y:#ffcf38;--panel:#0c1c2ded;--pad:clamp(17px,2.6vw,42px);
+ --g:max(var(--pad),var(--safe-area-inset-left,env(safe-area-inset-left,0px)),var(--safe-area-inset-right,env(safe-area-inset-right,0px)));
+ --t:max(var(--pad),var(--safe-area-inset-top,env(safe-area-inset-top,0px)));
+ --b:max(var(--pad),var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)))}
 body{margin:0;font:600 16px Inter,sans-serif;color:white;background:#68bdef;overflow:hidden;overscroll-behavior:none}
 canvas,#hud,#overlay,#splash{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
 #hud{pointer-events:none}
@@ -66,8 +69,8 @@ kbd{font:700 13px Inter;border:1.5px solid #18263340;border-radius:7px;width:27p
 @media(max-width:1080px){#rob{max-width:314px;left:47%}#drive{grid-template-columns:67px 150px;gap:10px}.pedal,#call,#horn{height:68px}.pedal{gap:6px;padding:0 12px;font-size:17px}}
 @media(pointer:coarse),(max-width:810px){kbd{display:none}.pedal{justify-content:center}#drive{grid-template-columns:72px 132px}}
 @media(max-width:840px){#rob{bottom:calc(var(--b) + 184px);left:var(--g);transform:none;padding:5px 15px 5px 5px;gap:8px}#rob img{width:47px;height:47px}#speech{font-size:13px}#rob small{font-size:9px;margin-bottom:2px}nav{gap:6px}.tool{width:43px;height:43px}}
-@media(max-width:635px){:root{--g:12px}#route{width:100%;max-width:calc(100% - 82px);padding:12px 14px}#name{font-size:17px}#train{width:37px;height:37px;margin-right:10px}#distance{font-size:15px}#line{margin-top:12px}nav{flex-direction:column}#dial{width:36vw;font-size:3.3vw}#drive{grid-template-columns:15vw 31vw;gap:8px}.pedal,#call,#horn{height:16vw;font-size:4vw;border-radius:14px}.pedal{padding:0 5px}#call,#horn{font-size:11px}#call svg,#horn svg{width:25px;height:25px}#rob{bottom:calc(var(--b) + 39vw);max-width:calc(100% - 24px)}}
-@media(max-height:540px){:root{--g:12px}#route{transform:scale(.8);transform-origin:top left}#dial{width:132px;font-size:12px}#rob{left:46%;transform:translateX(-50%);bottom:var(--b);min-width:0;width:245px;padding:5px 12px 5px 5px;gap:7px}#speech{font-size:12px}#rob img{width:44px;height:44px}#rob small{font-size:9px;margin-bottom:1px}#drive{grid-template-columns:55px 110px;gap:8px}.pedal,#call,#horn{height:54px;border-radius:13px}.pedal{font-size:15px}#call svg,#horn svg{width:23px;height:23px}#call,#horn{font-size:10px}nav{gap:6px;flex-direction:row}.tool{width:39px;height:39px}kbd{display:none}}
+@media(max-width:635px){:root{--pad:12px}#route{width:100%;max-width:calc(100% - 82px);padding:12px 14px}#name{font-size:17px}#train{width:37px;height:37px;margin-right:10px}#distance{font-size:15px}#line{margin-top:12px}nav{flex-direction:column}#dial{width:36vw;font-size:3.3vw}#drive{grid-template-columns:15vw 31vw;gap:8px}.pedal,#call,#horn{height:16vw;font-size:4vw;border-radius:14px}.pedal{padding:0 5px}#call,#horn{font-size:11px}#call svg,#horn svg{width:25px;height:25px}#rob{bottom:calc(var(--b) + 39vw);max-width:calc(100% - 24px)}}
+@media(max-height:540px){:root{--pad:12px}#route{transform:scale(.8);transform-origin:top left}#dial{width:132px;font-size:12px}#rob{left:46%;transform:translateX(-50%);bottom:var(--b);min-width:0;width:245px;padding:5px 12px 5px 5px;gap:7px}#speech{font-size:12px}#rob img{width:44px;height:44px}#rob small{font-size:9px;margin-bottom:1px}#drive{grid-template-columns:55px 110px;gap:8px}.pedal,#call,#horn{height:54px;border-radius:13px}.pedal{font-size:15px}#call svg,#horn svg{width:23px;height:23px}#call,#horn{font-size:10px}nav{gap:6px;flex-direction:row}.tool{width:39px;height:39px}kbd{display:none}}
 @media(max-height:540px) and (max-width:620px){#rob{width:182px;left:45%}#rob img{width:32px;height:32px}#dial{width:105px;font-size:10px}#route{transform:scale(.68);width:280px}#drive{grid-template-columns:49px 87px}.pedal{font-size:13px}}
 
 #brake{background:#da3437;color:white;box-shadow:0 4px #921f27,0 6px 16px #4113}

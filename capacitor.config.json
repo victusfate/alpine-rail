@@ -1,0 +1,13 @@
+{
+  "appId": "io.github.victusfate.alpinerail",
+  "appName": "Alpine Rail",
+  "webDir": "docs",
+  "backgroundColor": "#ffcb36",
+  "ios": {
+    "contentInset": "never",
+    "scrollEnabled": false
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}
