@@ -248,7 +248,7 @@ function segment(start){
  }
  for(let j=0;j<126;j++){
  let s=start+rand()*80,x=7+rand()**2*115
- if(station(s)&&x<24)continue
+ if(station(s)&&x<24||x<30&&meadows.some(m=>abs(m-s)<8))continue
  if(x<15&&rand()<.64)continue
  let y=ground(s,x)
  if(rand()<.24&&x<31)b.ring(...pos(s,x,y-1.9),1+rand()*4,2+rand()*4,2+rand()*4,pick([0x94908b,0x797d79,0x989fa0]),6,.55,1,.48)
@@ -318,9 +318,89 @@ function bird(){
 }
 
 
+// Clear paths between the mountain meadow and the side of the railway.
+const meadows=[1,155,315,477,759,912,1075,1236,1390,1597,1756,1916,2077,2236,2370]
+function teddy(){
+ const root=new T.Group(),torso=new T.Group(),head=new T.Group()
+ root.add(torso);torso.add(head)
+ head.position.y=2.12
+ const sphere=new T.SphereGeometry(1,22,16),mats={}
+ const peach=0xf3a375,green=0x005444,ink=0x241920
+ function ball(parent,c,x,y,z,w,h,d){
+  mats[c]??=new T.MeshLambertMaterial({color:c})
+  const m=new T.Mesh(sphere,mats[c]);m.position.set(x,y,z)
+  m.scale.set(w,h,d);m.castShadow=w>.18;m.receiveShadow=true;parent.add(m);return m
+ }
+ ball(torso,peach,0,1.09,0,.68,.81,.52)
+ ball(head,peach,0,0,0,1.02,.93,.89)
+ ball(head,0xfff4dc,0,-.26,.77,.56,.42,.33)
+ ball(head,ink,0,-.12,1.09,.16,.105,.066)
+ ball(head,ink,0,-.23,1.105,.014,.115,.018)
+ let limbs=[]
+ for(let k of [-1,1]){
+  ball(head,peach,k*.78,.59,-.08,.349,.35,.24)
+  ball(head,green,k*.79,.62,.076,.251,.25,.111)
+  ball(head,ink,k*.37,.12,.821,.083,.124,.062)
+  ball(head,white,k*.37-.021,.17,.88,.026,.03,.013)
+  const path=new T.CatmullRomCurve3([[0,-.32,1.101],[k*.14,-.4,1.08],[k*.25,-.38,1.051],[k*.306,-.278,1.046]].map(v=>new T.Vector3(...v)))
+  head.add(new T.Mesh(new T.TubeGeometry(path,10,.016,5,false),mats[ink]))
+  let arm=new T.Group(),leg=new T.Group()
+  torso.add(arm);root.add(leg);arm.position.set(k*.53,1.39,0);leg.position.set(k*.36,.72,0)
+  ball(arm,peach,0,-.33,0,.249,.505,.248)
+  ball(leg,peach,0,-.36,.1,.321,.393,.37)
+  ball(leg,green,0,-.407,.359,.241,.245,.129)
+  for(let j=0;j<6;j++){
+   let x=.139*cos(j*2.4),y=.139*sin(j*2.4)
+   ball(head,white,k*.79+x,.62+y,.172,.024,.024,.014)
+   ball(leg,white,x,y-.407,.471,.023,.024,.012)
+  }
+  ball(torso,0x008161,k*.21,1.36,.544,.24,.152,.09).rotation.z=k*.26
+  ball(torso,0x007059,k*.095,1.16,.572,.072,.22,.048).rotation.z=k*.31
+  limbs.push({arm,leg,k})
+ }
+ ball(torso,green,0,1.36,.62,.118,.114,.084)
+ root.scale.setScalar(1.55)
+ function walk(s,t,wave){
+  const at=meadows.find(a=>a>s-19&&a<s+170)
+  root.visible=at!==undefined
+  if(!root.visible)return
+  const near=at-s,u=at+2.2*sin(t*.72),slope=T.MathUtils.smoothstep(near,13,134)
+  const x=(at===1?7.62:5.84)+20*slope+1.04*sin(t*.86),step=sin(t*6.7)
+  root.position.set(X(u)+x,ground(u,x)+.069*abs(step)+(wave ? .34*abs(sin(t*5)):0),-u)
+  root.rotation.y=yaw(u)-.56-.74*slope+.25*sin(t*.84)
+  head.rotation.z=.086*sin(t*3.35)
+  head.rotation.y=.14*cos(t*2)
+  torso.rotation.z=.047*step
+  for(let {arm,leg,k} of limbs){
+   arm.rotation.z=k*(wave||k<0&&near<25?2.13+.49*sin(t*10):.52)
+   arm.rotation.x=-.49*step*k
+   leg.rotation.x=.5*step*k
+  }
+ }
+ return {root,walk}
+}
+function suitcase(i){
+ let b=new Batch()
+ if(i%3===1){
+  for(let [y,c] of [[0,0xf6ab46],[.12,0x60b839],[.2,0xe53b29],[.28,0xffdc45],[.39,0xffc06d]])
+   b.box(0,y,0,1.26,y===0||y>.3?.19:.1,.98,c)
+ }else{
+  b.box(0,0,0,1.43,1.02,.63,[0xffba16,0x0165b0,0x0fb08f,0xe64f74][i%4])
+  for(let k of [-1,1]){
+   b.box(k*.43,0,0,.11,1.054,.66,0x56332d)
+   b.box(k*.18,.592,0,.09,.19,.11,navy)
+  }
+  b.box(0,.693,0,.45,.086,.11,navy)
+  b.box(0,.08,.326,.43,.34,.04,white)
+  b.box(0,.08,.352,.31,.09,.03,red)
+ }
+ return b.mesh()
+}
+
+
 export function createWorld(canvas){
  const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
- renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap
+ renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(54,1,.17,2060)
  const light=new T.DirectionalLight(0xfff0ce,2.26)
  light.castShadow=true;light.shadow.mapSize.set(1024,1024)
@@ -348,24 +428,32 @@ export function createWorld(canvas){
  let rain=new T.Group()
  for(let i=0;i<10;i++){let part=drop.clone();rain.add(part)}
  cars[0].add(rain)
+ const bear=teddy(),bags=Array.from({length:9},(_,i)=>suitcase(i))
+ const flock=[gull.clone(),gull.clone()],extra=[mess.clone(),mess.clone()],drops=[drop.clone(),drop.clone()]
+ scene.add(bear.root,...bags,...flock,...drops)
+ cars[0].add(...extra)
  let size=1
  function resize(){
  let w=innerWidth,h=innerHeight
- renderer.setPixelRatio(min(devicePixelRatio,1.55,sqrt(2200000/(w*h))))
+ renderer.setPixelRatio(min(devicePixelRatio,1.4,sqrt(1480000/(w*h))))
  renderer.setSize(w,h,false);camera.aspect=w/h
  camera.fov=min(79,max(51,64-10*camera.aspect));camera.updateProjectionMatrix()
  size=max(1,min(1.5,1.1/camera.aspect))
  }
  resize();window.addEventListener('resize',resize)
- return function draw(s,mode,t,flight,splatted,scared){
+ return function draw(s,mode,t,flight,splatted,scared,jump=-1,birdType=0,wave=false){
  let idx=Math.floor((s-80)/80)
- for(let [i,m] of chunks)if(i<idx||i>idx+8){scene.remove(m);m.children.forEach(c=>c.geometry.dispose());chunks.delete(i)}
- for(let i=idx;i<=idx+8;i++)if(!chunks.has(i)){
+ for(let [i,m] of chunks)if(i<idx||i>idx+6){scene.remove(m);m.children.forEach(c=>c.geometry.dispose());chunks.delete(i)}
+ for(let i=idx;i<=idx+6;i++)if(!chunks.has(i)){
  let m=segment(i*80);chunks.set(i,m);scene.add(m)
  }
+ bear.walk(s,t,wave)
+ const bounce=jump<0?0:sin(PI*jump/4.6)
  cars.forEach((car,j)=>{
  let l=advance(s,j*17.18)
- car.position.set(X(l),0,-l);car.rotation.y=yaw(l)+(j===2?PI:0)
+ const hop=bounce*(1.56+1.12*abs(sin(jump*3.1-j*.55)))
+ car.position.set(X(l)-bounce*(3.21-j*.78),hop,-l)
+ car.rotation.set(.09*bounce*cos(jump*3+j),yaw(l)+(j===2?PI:0),bounce*(.3+.19*sin(jump*5+j)))
  })
  signals.forEach((m,i)=>{
  let a=Math.floor((s+80)/180)*180+19+i*180
@@ -374,7 +462,7 @@ export function createWorld(canvas){
  light.target.position.set(X(s+20),0,-s-20)
  light.position.copy(light.target.position).add(new T.Vector3(-57,77,42))
  let x=mode===0?-5.2:mode===1?0:-12,dist=mode===0?21.3*size:mode===1?-43.03:24*size,h=mode===0?6.93*size:mode===1?3.34:15*size
- camera.position.set(x,h,dist).applyAxisAngle(new T.Vector3(0,1,0),yaw(s)).add(cars[0].position)
+ camera.position.set(x-bounce*3,h+bounce*3,dist+bounce*4).applyAxisAngle(new T.Vector3(0,1,0),yaw(s)).add(new T.Vector3(X(s),0,-s))
  if(mode===1){const front=advance(s,43.3);camera.position.set(X(front),h,-front)}
  camera.rotation.order='YXZ'
  camera.rotation.y=mode===1?yaw(s+46):yaw(s)-(mode===0?.215:.346)
@@ -397,6 +485,36 @@ export function createWorld(canvas){
  rain.visible=f>=0&&f<.65&&!scared
  if(rain.visible)rain.children.forEach((p,i)=>{
  p.position.copy(point).add(new T.Vector3(f*2.7*cos(i*2.4),f*4-f*f*7,f*2.7*sin(i*2.4)));p.scale.setScalar(.8-f)
+ })
+ gull.scale.setScalar(birdType===1?1.63:1.14)
+ mess.scale.setScalar(birdType===1?1.58:1)
+ for(let j=0;j<2;j++){
+  const k=j?1:-1
+  const offset=new T.Vector3(k*.63,0,k*2.2)
+  const friend=flock[j]
+  friend.visible=gull.visible&&birdType===2
+  friend.position.copy(gull.position).add(new T.Vector3(k*3.85,.66,k*2.2).applyQuaternion(cars[0].quaternion))
+  friend.rotation.copy(gull.rotation)
+  friend.children[1].rotation.z=sin(t*11+k)*.48
+  friend.children[2].rotation.z=-friend.children[1].rotation.z
+  drops[j].visible=drop.visible&&birdType===2
+  drops[j].position.copy(drop.position).add(new T.Vector3(k*(.63+3.22*(1-a/.8)),0,k*2.2).applyQuaternion(cars[0].quaternion))
+  extra[j].visible=splatted&&birdType===2
+  extra[j].position.copy(point).add(offset)
+ }
+ if(jump>=0){
+  gull.visible=true;gull.scale.setScalar(1.4)
+  gull.position.set(-6+3*jump,6.7+jump*.81,3.4-jump*3).applyAxisAngle(new T.Vector3(0,1,0),yaw(s)).add(new T.Vector3(X(s),0,-s))
+ }
+ bags.forEach((bag,i)=>{
+  const f=(jump-.14*i)/3.35
+  bag.visible=f>0&&f<1
+  if(!bag.visible)return
+  const loft=4*f*(1-f)
+  bag.position.set(-2+(i%2?1:-1)*(2+i%4*1.6)*loft,3.2+(4+i%3*1.3)*loft,3-i*1.1+loft*4)
+   .applyAxisAngle(new T.Vector3(0,1,0),yaw(s)).add(new T.Vector3(X(s),0,-s))
+  bag.rotation.set(f*7+i,f*5,f*11)
+  bag.scale.setScalar(min(1,loft*4))
  })
  renderer.render(scene,camera)
  }

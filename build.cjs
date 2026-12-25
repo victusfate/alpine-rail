@@ -2,6 +2,8 @@ const fs=require('fs')
 const dir='docs/'
 fs.mkdirSync(dir,{recursive:true})
 const files=['index.html','app.webmanifest','rail.mp3','blast.mp3','rob.svg','icon-192.png','icon-512.png','touch.png']
+fs.mkdirSync(dir+'audio',{recursive:true})
+files.push(...fs.readdirSync('audio').filter(f=>f.endsWith('.mp3')).map(f=>'audio/'+f))
 for(let f of files)fs.copyFileSync(f,dir+f)
 fs.copyFileSync('node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2',dir+'inter.woff2')
 require('esbuild').buildSync({entryPoints:['main.js'],bundle:true,target:'es2020',outfile:dir+'game.js',minify:true})

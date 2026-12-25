@@ -1,9 +1,9 @@
 const fs=require("fs"),vm=require("vm")
-let main=fs.readFileSync("main.js","utf8").split("let draw\n")[0].split("\n").slice(2).join("\n")
+let main=fs.readFileSync("main.js","utf8").split("let draw\n")[0].split("\n").slice(3).join("\n")
 let world=fs.readFileSync("world.js","utf8").match(/const stops=.*/)[0]
 const dom={}
 function fake(){return {style:{},children:[],classList:{toggle(){},remove(){}},setAttribute(){},append(el){this.children.push(el)},click(){this.onclick()}}}
-const env={document:{getElementById:id=>dom[id]??=fake(),createElement:fake,addEventListener(){}},window:{addEventListener(){}},Audio:class{async play(){}pause(){}},console}
+const env={sound:{unlock(){},say(){},effect(){},pause(){},mix(){}},document:{getElementById:id=>dom[id]??=fake(),createElement:fake,addEventListener(){}},window:{addEventListener(){}},Audio:class{async play(){}pause(){}},console}
 vm.runInNewContext(world+'\n'+main+'\n'+`
 for (let fps of [12,30,60]){
  reset()
@@ -25,9 +25,30 @@ for (let fps of [12,30,60]){
  if(leg!==3)throw Error('failed '+leg+' dist '+(stops[leg].s-s))
  console.log('passed',fps,score)
 }
-reset(); drive=true
+
+for(const fps of [8,30,60]){
+ for(const tap of [false,true]){
+  reset()
+  let hops=0,calls=0,red=0,previous=''
+  for(let i=0;i<fps*235&&!paused;i++){
+   drive=true
+   if(approach==='red'&&tap)brakeTap=true
+   update(1/fps)
+   if(jump===0)hops++
+   if(previous!==approach){
+    if(approach==='coast')calls++
+    if(approach==='red')red++
+   }
+   previous=approach
+  }
+  console.log({fps,tap,hops,calls,red,leg})
+  if(leg!==3||!hops||calls!==3||red!==3)throw Error('assisted trip')
+ }
+}
+reset();assisted=false;drive=true
 for(let i=0;i<60*30&&!paused;i++)update(1/30)
-console.log('missed',paused,$('modal').innerHTML)
+if(!paused||leg!==0)throw Error('missed stop')
 $('modal').children.at(-2).click()
-console.log('retry',s,v)
+if(s!==440||v!==16)throw Error('retry')
+console.log('manual retry passed')
 `,env)

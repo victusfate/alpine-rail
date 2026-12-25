@@ -69,6 +69,23 @@ kbd{font:700 13px Inter;border:1.5px solid #18263340;border-radius:7px;width:27p
 @media(max-width:635px){:root{--g:12px}#route{width:100%;max-width:calc(100% - 82px);padding:12px 14px}#name{font-size:17px}#train{width:37px;height:37px;margin-right:10px}#distance{font-size:15px}#line{margin-top:12px}nav{flex-direction:column}#dial{width:36vw;font-size:3.3vw}#drive{grid-template-columns:15vw 31vw;gap:8px}.pedal,#call,#horn{height:16vw;font-size:4vw;border-radius:14px}.pedal{padding:0 5px}#call,#horn{font-size:11px}#call svg,#horn svg{width:25px;height:25px}#rob{bottom:calc(var(--b) + 39vw);max-width:calc(100% - 24px)}}
 @media(max-height:540px){:root{--g:12px}#route{transform:scale(.8);transform-origin:top left}#dial{width:132px;font-size:12px}#rob{left:46%;transform:translateX(-50%);bottom:var(--b);min-width:0;width:245px;padding:5px 12px 5px 5px;gap:7px}#speech{font-size:12px}#rob img{width:44px;height:44px}#rob small{font-size:9px;margin-bottom:1px}#drive{grid-template-columns:55px 110px;gap:8px}.pedal,#call,#horn{height:54px;border-radius:13px}.pedal{font-size:15px}#call svg,#horn svg{width:23px;height:23px}#call,#horn{font-size:10px}nav{gap:6px;flex-direction:row}.tool{width:39px;height:39px}kbd{display:none}}
 @media(max-height:540px) and (max-width:620px){#rob{width:182px;left:45%}#rob img{width:32px;height:32px}#dial{width:105px;font-size:10px}#route{transform:scale(.68);width:280px}#drive{grid-template-columns:49px 87px}.pedal{font-size:13px}}
+
+#brake{background:#da3437;color:white;box-shadow:0 4px #921f27,0 6px 16px #4113}
+#brake kbd{border-color:#fff7}
+#brake.glow{animation:glow .85s infinite alternate}
+@keyframes glow{from{outline:4px solid white}to{outline:9px solid white;transform:scale(1.07)}}
+#power.dim{filter:saturate(.45);opacity:.78}
+#cue{position:absolute;top:calc(var(--t) + 122px);left:50%;transform:translateX(-50%);background:var(--y);border:3px solid white;padding:10px 23px;border-radius:60px;box-shadow:0 5px 16px #11263836;color:#15273b;font-weight:850;white-space:nowrap;font-size:clamp(19px,2.38vw,34px);letter-spacing:-.04em}
+#cue.stop{background:#cf262b;color:white}
+#cue.success{background:#077953;color:white}
+#rob.messy:after{content:'💩';position:absolute;bottom:0;left:7%;font-size:2em;transform:rotate(-14deg)}
+#rob.panic img{animation:wobble .22s alternate infinite}
+@keyframes wobble{from{transform:rotate(-18deg)}to{transform:rotate(18deg)}}
+#count{position:absolute;bottom:calc(100% + 12px);left:0;border-radius:24px;padding:6px 12px;background:var(--panel);font-weight:800;font-size:16px}
+#count:empty{display:none}
+@media(max-width:635px){#cue{left:43%;top:110px;padding:8px 13px}#count{left:auto;right:0;font-size:12px;padding:5px 8px}}
+@media(max-height:540px){#cue{top:calc(var(--t) + 51px);padding:6px 15px}#count{font-size:12px}}
+@media(prefers-reduced-motion:reduce){#rob.panic img,#brake.glow{animation:none}#brake.glow{outline:6px solid white}}
 </style></head>
 <body>
 <canvas id="world"></canvas>
@@ -77,7 +94,7 @@ kbd{font:700 13px Inter;border:1.5px solid #18263340;border-radius:7px;width:27p
 <nav><button id="share" class="tool" title="Share"></button><button id="help" class="tool" title="How to play"></button><button id="sound" class="tool" title="Sound (M)"></button><button id="cam" class="tool" title="Change camera (C)"></button><button id="pause" class="tool" title="Pause (P)"></button></nav>
 <div id="dial" class="panel"><svg viewBox="0 0 200 200" id="gauge"></svg><div><div id="speed">0</div><div id="unit">km/h</div></div><div id="limit">80</div></div>
 <aside id="rob" class="panel"><img src="rob.svg" alt=""><div><small>Uncle Rob</small><div id="speech">Hold Power to get rolling!</div></div></aside>
-<div id="drive"><button id="call" class="panel" title="Call the seagull (B)"></button><button class="pedal" id="power"></button><button id="horn" class="panel" title="Horn (H)"></button><button class="pedal" id="brake"></button></div>
+<div id="cue" hidden></div><div id="drive"><span id="count"></span><button id="call" class="panel" title="Call the seagull (B)"></button><button class="pedal" id="power"></button><button id="horn" class="panel" title="Horn (H)"></button><button class="pedal" id="brake"></button></div>
 </main>
 <div id="overlay" hidden><section id="modal" class="panel" role="dialog" aria-modal="true"></section></div>
 <div id="splash">Alpine Rail</div><script src="game.js"></script></body></html>

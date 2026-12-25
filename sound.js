@@ -1,0 +1,57 @@
+// A single context keeps the game mix under the volume controls on iPad.
+const levels={rail:.32,blast:.38,board:.63,ahead:1.05,red:.77,nice:1.5,whoa:.8,
+ lunch:1.65,track:1.6,poop:1.65,win:1.65,beard:.44,boing:.81,squawk:.56,plop:.68,ride:.26}
+const clips={}, active={}
+let ctx,master,music=true,muted=false
+function volume(key,value){
+ const gain=active[key]?.gain.gain
+ if(gain)gain.setTargetAtTime(value,ctx.currentTime,.08)
+}
+function play(name,channel=name,loop=false){
+ if(!ctx||!clips[name])return
+ active[channel]?.src.stop()
+ const src=ctx.createBufferSource(),gain=ctx.createGain()
+ src.buffer=clips[name];src.loop=loop
+ gain.gain.value=name==='rail'||name==='ride'&&!music?0:levels[name]
+ src.connect(gain).connect(master)
+ src.onended=()=>{if(active[channel]?.src===src)delete active[channel]}
+ active[channel]={src,gain}
+ src.start()
+}
+function unlock(){
+ if(!window.AudioContext)return
+ if(!ctx){
+  ctx=new AudioContext()
+  master=ctx.createGain();master.gain.value=muted?0:.86;master.connect(ctx.destination)
+  for(const name of Object.keys(levels)){
+   const path=(name==='rail'||name==='blast'?'':'audio/')+name+'.mp3'
+   clips[name]=fetch(path).then(r=>r.arrayBuffer()).then(data=>ctx.decodeAudioData(data))
+    .then(buffer=>{
+     clips[name]=buffer
+     if(name==='ride'||name==='rail')play(name,name,true)
+     else if(name==='board'&&!active.voice)play(name,'voice')
+    }).catch(()=>{clips[name]=null})
+  }
+ }
+ if(ctx.state!=='running')ctx.resume().catch(()=>{})
+}
+export const sound={
+ unlock,
+ say(name){if(clips[name]?.duration&&!muted)play(name,'voice')},
+ effect(name){
+  if(muted||!clips[name])return
+  if(clips[name].duration)play(name)
+  else clips[name].then(()=>{if(clips[name]&&!muted)play(name)})
+ },
+ pause(){ctx?.suspend().catch(()=>{})},
+ toggle(){muted=!muted;unlock();if(master)master.gain.value=muted?0:.86;return muted},
+ toggleMusic(){music=!music;return music},
+ get music(){return music},
+ mix(speed){
+  if(!ctx)return
+  const duck=active.voice?.src||active.blast?.src
+  volume('ride',music?(duck ? .085:levels.ride):0)
+  volume('rail',Math.min(1,speed/13)*(duck ? .09:levels.rail))
+  if(active.rail)active.rail.src.playbackRate.value=.56+speed*.026
+ }
+}
