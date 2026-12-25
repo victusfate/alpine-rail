@@ -1,0 +1,397 @@
+import * as T from 'three'
+const {sin,cos,PI,abs,min,max,pow,sqrt}=Math, tau=2*PI
+let seed=4
+const rand=()=> (seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296
+const pick=a=>a[Math.floor(rand()*a.length)]
+const X=s=>-38*cos(s/92)+17*sin(s/145)
+const yaw=s=>-Math.atan((X(s+1)-X(s-1))/2)
+const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,flatShading:true})
+const base=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})
+const color=new T.Color()
+class Batch{
+ constructor(){this.p=[];this.c=[]}
+ tri(a,b,c,t,k=1){
+ this.p.push(...a,...b,...c)
+ color.set(t).multiplyScalar(k)
+ for(let i=0;i<3;i++)this.c.push(color.r,color.g,color.b)
+ }
+ q(a,b,c,d,t,k){this.tri(a,b,c,t,k);this.tri(a,c,d,t,k)}
+ box(x,y,z,w,h,d,t,angle=0){
+ let v=[]
+ for(let i=0;i<8;i++){
+ let a=(i&1?.5:-.5)*w,b=(i&2?.5:-.5)*d
+ v.push([x+a*cos(angle)+b*sin(angle),y+(i&4?.5:-.5)*h,z+b*cos(angle)-a*sin(angle)])
+ }
+ for(let [a,b,c,d] of [[0,1,3,2],[4,6,7,5],[0,4,5,1],[1,5,7,3],[3,7,6,2],[2,6,4,0]])this.q(v[a],v[b],v[c],v[d],t)
+ }
+ beam(a,b,w,t,h=w){
+ const A=new T.Vector3(...a),B=new T.Vector3(...b),v=B.clone().sub(A).normalize()
+ const u=new T.Vector3().crossVectors(v,abs(v.y)>.99?new T.Vector3(0,0,1):new T.Vector3(0,1,0)).normalize().multiplyScalar(w/2)
+ const r=v.clone().cross(u).normalize().multiplyScalar(h/2)
+ let pts=[]
+ for(let p of [A,B])for(let [i,j] of [[1,1],[-1,1],[-1,-1],[1,-1]])pts.push(p.clone().addScaledVector(u,i).addScaledVector(r,j).toArray())
+ for(let i=0;i<4;i++){let j=(i+1)%4;this.q(pts[i],pts[j],pts[j+4],pts[i+4],t)}
+ this.q(...pts.slice(0,4),t);this.q(...pts.slice(4),t)
+ }
+ ring(x,y,z,r,h,d,t,n=7,top=0,shift=0,noise=0){
+ let a=[],b=[]
+ for(let i=0;i<n;i++){let u=cos(tau*i/n),v=sin(tau*i/n),f=1+noise*(rand()-.5)
+ a.push([x+r*u*f,y,z+d*v*f]);b.push([x+shift+r*u*top,y+h*(1+noise*(rand()-.5)),z+d*v*top])}
+ for(let i=0;i<n;i++){let j=(i+1)%n;this.tri(a[i],a[j],b[i],t);if(top){this.tri(b[i],b[j],a[j],t);this.tri(b[i],b[j],[x+shift,y+h,z],t)}
+ this.tri(a[j],a[i],[x,y,z],t)}
+ }
+ mesh(material=mat){
+ let g=new T.BufferGeometry()
+ g.setAttribute('position',new T.Float32BufferAttribute(this.p,3));g.setAttribute('color',new T.Float32BufferAttribute(this.c,3))
+ g.computeVertexNormals()
+ let m=new T.Mesh(g,material);m.castShadow=m.receiveShadow=material===mat;return m
+ }
+}
+const navy=0x17263a,red=0xe92425,white=0xfff9ed,steel=0x536478
+function carriage(car){
+ let b=new Batch(),cab=car!==1
+ let box=b.box.bind(b),beam=b.beam.bind(b)
+ // Car body with chamfered roof shoulders and raked cab glass
+ let outline=[[-1.29,.78],[-1.51,1.15],[-1.51,3.72],[-1.3,4.04],[1.3,4.04],[1.51,3.72],[1.51,1.15],[1.29,.78]]
+ let sections=[[-8.25,1], [cab?6.45:8.25,1]]
+ if(cab)sections.push([7.82,.95],[8.45,.81])
+ let edges=sections.map(([z,w],i)=>outline.map(([x,y])=>[x*w,y,z-(i>=2?max(0,y-1.85)*.37:0)]))
+ for(let j=1;j<edges.length;j++)for(let i=0;i<8;i++)b.q(edges[j-1][i],edges[j-1][(i+1)%8],edges[j][(i+1)%8],edges[j][i],i===3?0x727e88:red)
+ let end=edges.at(-1)
+ for(let i=1;i<7;i++)b.tri(end[0],end[i],end[i+1],red)
+ box(0,1,0,2.76,.48,16,0x303a47);box(0,.64,0,2.28,.53,9,navy)
+ for(let j of [-5.7,5.7]){
+ box(0,.61,j,2.71,.45,3.03,0x222a36)
+ for(let k of [-1,1])for(let i of [-1,1])box(1.04*i,.46,j+k,.28,.75,.85,0x14202c)
+ }
+ for(let i of [-1,1]){
+ box(1.52*i,1.91,-.72,.026,.18,15,white)
+ box(1.52*i,2.89,-.72,.032,1.62,15,navy)
+ for(let j=0;j<9;j++){
+ let z=-7.2+1.57*j
+ if(j===1||j===7){
+ box(1.55*i,2.4,z,.07,2.56,1.46,0xfff4db)
+ for(let k of [-1,1])box(1.59*i,2.8,z+.32*k,.02,1.18,.51,0x253f54)
+ box(1.59*i,2.4,z,.025,2.56,.04,navy)
+ box(1.57*i,1.1,z,.14,.12,1.53,steel)
+ }else{
+ box(1.545*i,2.9,z,.028,1.27,1.39,0x42617a)
+ box(1.565*i,3.18,z,.02,.65,1.39,0x597e95)
+ box(1.57*i,2.43,z,.018,.28,1.39,0x304863)
+ }}
+ box(1.526*i,1.29,0,.02,.06,16,0xff8160)
+ box(1.23*i,4.058,0,.11,.1,15.8,0xc4cdd0)
+ if(cab)b.q([1.52*i,2.2,6.1],[1.52*i,3.66,6.1],[1.44*i,3.66,7.16],[1.44*i,2.2,7.73],0x1b3448)
+ }
+ if(cab){
+ let face=(x,y)=>[x,y,8.48-(y-1.85)*.37]
+ function panel(w,w2,y,Y,c,o=0){
+ let p=[face(-w,y),face(w,y),face(w2,Y),face(-w2,Y)];p.forEach(a=>a[2]+=o);b.q(...p,c)}
+ panel(1.24,1.14,2.12,3.83,navy)
+ panel(1.12,1,2.28,3.46,0x29475c,.015)
+ panel(1.055,1,2.94,3.46,0x44647a,.024)
+ for(let i of [-1,1]){
+ beam(face(.65*i,2.24),face(.15*i,2.69),.06,navy)
+ box(.93*i,1.63,8.46,.54,.35,.069,navy)
+ box(.93*i,1.65,8.51,.38,.16,.05,car===0?0xff6b4d:0xffedab)
+ box(1.48*i,2.75,7.91,.13,.49,.2,navy)
+ beam([1.5*i,3,7.89],[1.24*i,3.24,7.7],.06,steel)
+ }
+ box(0,1.69,8.49,.17,.6,.03,white);box(0,1.69,8.5,.58,.17,.03,white)
+ box(0,1.06,8.41,2.48,.36,.2,navy);box(0,.81,8.66,.63,.46,.46,0x334052);box(0,.82,8.93,.42,.28,.11,0x151f29)
+ for(let i=-5;i<=5;i++)box(i*.109,3.63,7.88,.077,.115,.05,0xffbb3f)
+ }
+ box(0,4.13,-3.9,2.14,.22,4,0x9caab1)
+ for(let i=-6;i<=6;i++)box(0,4.254,-3.9+i*.202,1.84,.034,.089,0x485966)
+ for(let i of [-1,1])box(i*.85,4.1,1.64,.05,.08,6.8,0xbac6cb)
+ if(car===1){
+ for(let i of [-1,1]){
+ beam([i*.65,4.19,-1],[i*.56,5,1.3],.1,navy)
+ beam([i*.56,5,1.3],[i*.48,5.84,-.51],.087,red)}
+ box(0,5.83,-.51,2.16,.098,.25,navy)
+ }
+ box(0,2.4,-8.46,2.67,2.98,.6,0x222d39)
+ return b.mesh()
+}
+function pine(b,x,y,z,h,simple=false){
+ let c=pick([0x195648,0x21664a,0x267651,0x1d6050,0x407d46])
+ if(!simple)b.box(x,y+h*.23,z,h*.055,h*.57,h*.056,0x553c30)
+ let r=h*(.16+rand()*.093)
+ if(simple)b.ring(x,y-.5,z,r,h,r,c,5)
+ else for(let i=0;i<3;i++)b.ring(x,y+h*(.12+i*.21),z,r*(1-i*.2),h*(.55-i*.046),r*(1-i*.2),c,7,0,0,.19)
+}
+function house(b,x,y,z,w,tower=false){
+ let d=w*.84,h=w*(tower?2.5:.72),roof=pick([0xac4430,0x773630,0x954635,0x67423b])
+ b.box(x,y+h/2-.6,z,w,h+1.2,d,pick([0xffedc8,0xfbf4e3,0xf2bb83]))
+ if(tower){b.ring(x,y+h,z,w*.84,w*2,w*.84,0x435764,4);b.box(x,y+h*3,z,.18,2,.18,0xffcd53)}
+ else for(let i of [-1,1]){
+ b.tri([x-w*.5,y+h,z+i*d*.5],[x+w*.5,y+h,z+i*d*.5],[x,y+h+w*.32,z+i*d*.5],0x864a2c)
+ b.q([x,y+h+w*.33,z-d*.61],[x,y+h+w*.33,z+d*.61],[x+w*.61*i,y+h-.06*w,z+d*.61],[x+w*.61*i,y+h-.06*w,z-d*.61],roof)
+ b.box(x+w*.28,y+h+w*.2,z+.14*w,.76,w*.43,.82,0xdbbca4)
+ }
+ for(let i of [-1,1])for(let j of [-.3,0,.3]) {
+ b.box(x+w*j,y+h*.68,z+i*d*.5,w*.135,w*.18,.07,navy)
+ b.box(x+i*w*.5,y+h*.68,z+d*j,.07,w*.18,w*.13,navy)
+ }
+}
+function panorama(){
+ let b=new Batch(),cloud=new Batch()
+ // irregular mountain ranges with broken snow lines
+ for(let k=0;k<3;k++){
+ let n=158,rows=13,r=1120-k*245,prev=[]
+ for(let j=0;j<=rows;j++){
+ let row=[]
+ for(let i=0;i<n;i++){
+ let a=i*tau/n,p=j/rows,u=a+sin(a*14+k)*.012*p+(rand()-.5)*.014
+ let peak=sin(a*8+1+k*1.5)*.27+sin(a*17+k*13)*.21+sin(a*34-2*k)*.094+rand()*.073
+ let height=[278,163,83][k]*(1+peak)
+ let len=r*(.68+p*.38+.028*sin(a*45)+.048*rand())
+ let y=-42+(height+42)*p+(rand()-.5)*23
+ row.push([sin(u)*len,y,-cos(u)*len])
+ }
+ if(j)for(let i=0;i<n;i++){
+ let m=(i+1)%n
+ for(let [a,b1,c] of [[prev[i],row[i],row[m]],[prev[i],prev[m],row[m]]]){
+ let h=(a[1]+b1[1]+c[1])/3, snow=h>175+rand()*55&&k===0||h>182+rand()*36&&k===1
+ let t=snow?0xf5fbff:k===0?0x8196b2:k===1?h>99?0x6884a0:0x48748a:h>60?0x347165:0x498761
+ b.tri(a,b1,c,t,.84+rand()*.18)
+ }}
+ prev=row
+ }}
+ for(let i=0;i<26;i++){
+ let a=tau*i/26,x=cos(a)*1340,z=sin(a)*1340,y=295+rand()*270
+ for(let j=0;j<8;j++)cloud.ring(x+rand()*250,y,z+rand()*110,72+rand()*80,24+rand()*68,100,0xfffdf7,8,.59,23,.15)
+ }
+ let group=new T.Group()
+ let m=b.mesh();m.castShadow=m.receiveShadow=false;group.add(m,cloud.mesh(base))
+ return group
+}
+
+export const stops=[{name:'Linden Bay',s:640,limit:80},{name:'Pine Ridge',s:1470,limit:90},{name:'Summit Park',s:2450,limit:100}]
+const station=s=>stops.find(q=>s>q.s-52&&s<q.s+92)
+function ground(s,x){
+ let v=abs(x)
+ if(x<0)return -.45-max(0,v-5)*(.48+.17*cos(s*.031)) + (v>5&&v<40&&s>325&&s<510?min(8,(v-5)*.41)*min(1,(s-325)/30,(510-s)/30):0)
+ let f=max(0,min(1,...stops.map(q=>(abs(s-q.s-20)-73)/26)))
+ return -.45+max(0,v-6)*(.53+.22*sin(s*.043)+.135*sin(s*.091+x*.25))*f
+}
+function segment(start){
+ seed=43211+start
+ let b=new Batch(),far=new Batch(),fx=new Batch(),end=start+80
+ const pos=(s,x,y)=>[X(s)+x,y,-s],beam=(s,x,y,d,w,t,h=w)=>b.beam(pos(s,x,y),pos(s+d,x,y),w,t,h)
+ const xs=[-48,-24,-15,-10,-7,-5,-2.5,2.5,5,7,10,14,19,27,42,65,105,190,360]
+ for(let s=start;s<end;s+=4){
+ let pt=(s,x)=>pos(s,x,ground(s,x))
+ for(let i=1;i<xs.length;i++){
+ let a=xs[i-1],c=xs[i],t=abs(a)>18?0x77ac4e:0x8ebf46
+ if(a===-2.5)t=0x8b9167
+ if(a>42)t=0x5c9945
+ b.q(pt(s,a),pt(s,c),pt(s+4,c),pt(s+4,a),t,.91+rand()*.12)
+ }
+ for(let i of [-1,1]){
+ b.q(pos(s,i*2.7,-.46),pos(s,i*2,-.12),pos(s+4,i*2,-.12),pos(s+4,i*2.7,-.46),0x716e66)
+ beam(s,i*.81,.065,4.03,.14,0x4a4241,.18);beam(s,i*.81,.17,4.03,.155,0xb6bdc0,.046)
+ }
+ b.q(pos(s,-2,-.12),pos(s,2,-.12),pos(s+4,2,-.12),pos(s+4,-2,-.12),0x857e74)
+ for(let j=0;j<5;j++)b.box(...pos(s+j*.8,0,-.055),2.83,.143,.29,pick([0x56413b,0x5c4b40,0x463932]),yaw(s))
+ for(let j=0;j<22;j++){
+ let x=(1.45+rand()*.95)*pick([-1,1]),u=s+j*.18
+ b.ring(...pos(u,x,-.15-max(0,abs(x)-2)*.52),.14,.1,.1,pick([0xb0a796,0x5b514b,0x70645a]),4)
+ }
+ if(station(s)){
+ let q=station(s)
+ beam(s,4.7,.12,4.2,5.58,0xa5a49b,1.17)
+ beam(s,2.25,.735,4.12,.19,0xffd433,.04)
+ beam(s,1.98,.735,4.12,.22,white,.044)
+ if(abs(s-q.s-15)<41){
+ beam(s,4.62,4.88,4.15,5.5,0x335064,.32)
+ beam(s,2.03,4.88,4.18,.18,red,.37)
+ if(s%8===0)b.box(...pos(s,5.6,2.64),.24,4,.23,steel)
+ if(rand()<.7){
+ let u=s+rand()*2,x=3.27+rand()*1.7
+ b.box(...pos(u,x,1.15),.32,.85,.26,navy);b.box(...pos(u,x,1.84),.47,.66,.3,pick([red,0xffc536,0x4887c0,0x219378]))
+ b.ring(...pos(u,x,2.17),.204,.39,.21,0xe9b185,7,.8)
+ }}
+ if(s%20===0)house(b,X(s)+14,.04,-s,9)
+ }
+ if(s%40===0){
+ let a=s+12
+ let pole=pos(a,3.25,-.45)
+ b.box(pole[0],3.47,-a,.195,7.95,.23,0x344458)
+ b.box(pole[0],.1,-a,.49,1.1,.48,0x989997)
+ b.box(...pos(a,1.47,6.11),3.65,.129,.13,steel)
+ b.beam(pos(a,3.25,7.32),pos(a,.12,6.1),.093,steel)
+ b.box(...pos(a,.03,5.97),.18,.32,.19,navy)
+ for(let l=0;l<4;l++){
+ let p=a+l*10
+ beam(p,0,5.85,10.01,.041,0x282b33)
+ b.beam(pos(p,0,6.96-.75*sin(l*PI/4)),pos(p+10,0,6.96-.75*sin((l+1)*PI/4)),.034,0x232b34)
+ b.box(...pos(p,0,6.406-.375*sin(l*PI/4)),.027,1.11-.75*sin(l*PI/4),.026,steel)
+ }}
+ if(s%8===0){
+ for(let j=0;j<2;j++)b.box(...pos(s+4*j,-3.84,.13),.15,1.27,.18,0x795239)
+ for(let j=0;j<2;j++)for(let k of [0,.43])beam(s+j*4,-3.84,.21+k,4.06,.114,0xb88859,.134)
+ }
+ for(let j=0;j<17;j++){
+ let x=pick([-1,1])*(2.8+rand()*7),u=s+4*rand(),y=ground(u,x)
+ if(x>0&&station(u))continue
+ let p=pos(u,x,y-.09),h=.21+rand()*.51
+ for(let k of [-1,1])b.tri([p[0]-.16,p[1],p[2]],[p[0]+.16,p[1],p[2]],[p[0]+.21*k,p[1]+h,p[2]-.16],pick([0xa9cb42,0x71a735,0x558a36]))
+ if(rand()<.38)b.ring(p[0],y+h*.68,-u,.087,.102,.096,pick([0xffd10d,white,0xffad04,white,0xf57149]),5,.67)
+ }
+ }
+ for(let j=0;j<126;j++){
+ let s=start+rand()*80,x=7+rand()**2*115
+ if(station(s)&&x<24)continue
+ if(x<15&&rand()<.64)continue
+ let y=ground(s,x)
+ if(rand()<.24&&x<31)b.ring(...pos(s,x,y-1.9),1+rand()*4,2+rand()*4,2+rand()*4,pick([0x94908b,0x797d79,0x989fa0]),6,.55,1,.48)
+ else pine(x>39?far:b,...pos(s,x,y-.62),5+rand()*11,x>39)
+ }
+ for(let j=0;j<6;j++){
+ let s=start+rand()*80,x=-9-rand()*11
+ if(abs(s-15)<29||abs(s%270)<60)continue
+ pine(b,...pos(s,x,ground(s,x)-.9),6+rand()*8)
+ }
+ // Far shore and villages
+ let bank=s=>-253+sin(s*.016)*31+sin(s*.039)*15
+ for(let s=start;s<end;s+=8){
+ for(let [x,y,h,H] of [[0,21,-11,-6],[21,85,-6,10],[85,185,10,28]]){
+ far.q([bank(s)-x,h,-s],[bank(s)-y,H,-s],[bank(s+8)-y,H,-s-8],[bank(s+8)-x,h,-s-8],0x73a952)
+ }
+ if(rand()<.75)house(far,bank(s)-33,-4,-s,7+rand()*6)
+ for(let j=0;j<6;j++){let x=43+rand()*114;pine(far,bank(s)-x,-10+x*.205,-s,6+rand()*13,true)}
+ }
+ if(start%320===0)house(far,bank(start)-39,-1,-start,6,true)
+ for(let j=0;j<166;j++){
+ let x=-rand()*295,u=start+rand()*80
+ fx.tri([x,-8.945,-u],[x-1-rand()*11,-8.94,-u],[x-1,-8.945,-u-rand()*.85],pick([0x82e1ec,0x46b9d5,0x8cdde9,0x3aafd0]))
+ }
+ let x=-96-rand()*85,z=-start-37
+ far.box(x,-8.56,z,5,.94,1.9,white);far.tri([x,-8,z],[x,1,z],[x+4,-8,z],white);far.tri([x-.29,-8,z],[x-.29,-.6,z],[x-2.5,-8,z],red)
+ let group=new T.Group(),fm=far.mesh();fm.castShadow=false;group.add(b.mesh(),fm,fx.mesh(base))
+ return group
+}
+function signal(){
+ let b=new Batch()
+ b.box(0,1.73,0,.19,4.2,.19,steel);b.box(0,.07,0,.48,1,.46,0x999a93)
+ b.box(0,3.77,0,.85,2.11,.46,0x162335)
+ for(let j=0;j<3;j++){
+ b.box(0,3.39+j*.61,.343,.71,.086,.54,navy)
+ b.box(0,3.09+j*.61,.246,.4,.4,.08,0x374153)
+ }
+ let m=b.mesh()
+ const lamp=new T.Mesh(new T.CircleGeometry(.236,18),new T.MeshBasicMaterial({color:0x46ff94}))
+ lamp.position.set(0,4.32,.298);m.add(lamp)
+ let canvas=document.createElement('canvas');canvas.width=canvas.height=64
+ let ctx=canvas.getContext('2d'),gradient=ctx.createRadialGradient(32,32,3,32,32,32)
+ gradient.addColorStop(0,'#e1ffbb');gradient.addColorStop(.29,'#44ff8bcc');gradient.addColorStop(1,'#00ff8000')
+ ctx.fillStyle=gradient;ctx.fillRect(0,0,64,64)
+ let glow=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(canvas),transparent:true,depthWrite:false,blending:T.AdditiveBlending}))
+ glow.position.set(0,4.32,.43);glow.scale.setScalar(1.36);m.add(glow)
+ return m
+}
+function bird(){
+ let g=new T.Group(),b=new Batch()
+ b.ring(0,0,0,.31,.29,.64,white,10,.54)
+ b.ring(0,0,0,.31,-.25,.64,white,10,.47)
+ b.ring(0,.13,-.44,.268,.39,.27,white,9,.78)
+ b.ring(0,.52,-.44,.212,.094,.21,white,9,.38)
+ b.box(0,.31,-.8,.208,.14,.38,0xffaa00)
+ b.box(0,.44,-.57,.505,.083,.08,navy)
+ b.q([-.15,0,.45],[.15,0,.45],[.34,.08,.95],[-.34,.08,.95],white)
+ g.add(b.mesh())
+ for(let i of [-1,1]){
+ let a=new Batch()
+ a.q([0,.14,-.27],[.71*i,.29,-.35],[1*i,.25,.09],[0,.09,.38],white)
+ a.q([.71*i,.29,-.35],[1.21*i,.15,-.21],[1.32*i,.08,.1],[.84*i,.26,.16],0xd4dbe1)
+ a.tri([1.21*i,.15,-.21],[1.81*i,-.11,.17],[1.22*i,.12,.15],navy)
+ g.add(a.mesh())
+ }
+ return g
+}
+
+
+export function createWorld(canvas){
+ const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
+ renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap
+ const scene=new T.Scene(),camera=new T.PerspectiveCamera(54,1,.17,2060)
+ const light=new T.DirectionalLight(0xfff0ce,2.26)
+ light.castShadow=true;light.shadow.mapSize.set(1536,1536)
+ Object.assign(light.shadow.camera,{left:-54,right:54,bottom:-54,top:54,near:2,far:225})
+ light.shadow.bias=-.00023;light.shadow.normalBias=.046
+ scene.add(light,light.target,new T.HemisphereLight(0xe6f4ff,0xb9c1ce,1.7))
+ scene.fog=new T.FogExp2(0xc2e6fa,.00102)
+ const sky=new T.Mesh(new T.SphereGeometry(1820,32,26),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,
+ vertexShader:'varying vec3 dir; void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+ fragmentShader:'varying vec3 dir;void main(){vec3 d=normalize(dir);float a=pow(clamp(d.y*1.48,0.,1.),.59);gl_FragColor=vec4(mix(vec3(.83,.94,1.),vec3(.105,.56,.91),a),1.);}'
+ }))
+ const lake=new T.Mesh(new T.PlaneGeometry(900,5000),new T.MeshBasicMaterial({color:0x32b1cf}))
+ lake.rotation.x=-PI/2;lake.position.set(-250,-9,-1500)
+ let hills=panorama(),cars=[0,1,2].map(carriage),signals=Array.from({length:3},signal)
+ scene.add(sky,hills,lake,...cars,...signals)
+ const chunks=new Map(),gull=bird()
+ let drop=new T.Mesh(new T.SphereGeometry(.17,9,7),new T.MeshBasicMaterial({color:0xffffff}))
+ let mess=new T.Group()
+ for(let j=0;j<13;j++){
+ let r=j===0?.59:rand()*.18+.05,a=j*2.4
+ let spot=new T.Mesh(new T.SphereGeometry(1,9,5),new T.MeshBasicMaterial({color:0xffffff}))
+ spot.scale.set(r,r*.25,r*1.24);spot.position.set(j===0?0:.75*cos(a),0,j===0?0:1.03*sin(a));mess.add(spot)
+ }
+ cars[0].add(mess);scene.add(gull,drop)
+ let rain=new T.Group()
+ for(let i=0;i<10;i++){let part=drop.clone();rain.add(part)}
+ cars[0].add(rain)
+ let size=1
+ function resize(){
+ let w=innerWidth,h=innerHeight
+ renderer.setPixelRatio(min(devicePixelRatio,1.55,sqrt(2200000/(w*h))))
+ renderer.setSize(w,h,false);camera.aspect=w/h
+ camera.fov=min(79,max(51,64-10*camera.aspect));camera.updateProjectionMatrix()
+ size=max(1,min(1.5,1.1/camera.aspect))
+ }
+ resize();window.addEventListener('resize',resize)
+ return function draw(s,mode,t,flight,splatted,scared){
+ let idx=Math.floor((s-80)/80)
+ for(let [i,m] of chunks)if(i<idx||i>idx+8){scene.remove(m);m.children.forEach(c=>c.geometry.dispose());chunks.delete(i)}
+ for(let i=idx;i<=idx+8;i++)if(!chunks.has(i)){
+ let m=segment(i*80);chunks.set(i,m);scene.add(m)
+ }
+ cars.forEach((car,j)=>{
+ let l=s+j*17.2
+ car.position.set(X(l),0,-l);car.rotation.y=yaw(l)+(j===2?PI:0)
+ })
+ signals.forEach((m,i)=>{
+ let a=Math.floor((s+80)/180)*180+19+i*180
+ m.position.set(X(a)-3.08,0,-a);m.rotation.y=yaw(a);m.visible=a>s+1
+ })
+ light.target.position.set(X(s+20),0,-s-20)
+ light.position.copy(light.target.position).add(new T.Vector3(-57,77,42))
+ let x=mode===0?-5.2:mode===1?0:-12,dist=mode===0?20*size:mode===1?-43.03:24*size,h=mode===0?7.05*size:mode===1?3.34:15*size
+ camera.position.set(x,h,dist).applyAxisAngle(new T.Vector3(0,1,0),yaw(s)).add(cars[0].position)
+ camera.rotation.order='YXZ'
+ camera.rotation.y=mode===1?yaw(s+46):yaw(s)-(mode===0?.215:.346)
+ camera.rotation.x=mode===1?-.072:mode===0?-.186:-.382
+ hills.position.set(camera.position.x,0,camera.position.z);sky.position.copy(camera.position)
+ gull.visible=flight>=0&&flight<6
+ drop.visible=flight>2.36&&flight<3.16&&!scared
+ let a=flight-2.36,evade=scared?max(0,flight-scared):0
+ let point=new T.Vector3(0,4.096,3.97)
+ gull.position.copy(point).add(new T.Vector3(a*4,3+.57*a*a+evade*5,a*-1.8))
+ if(mode===1)gull.position.z-=54
+ gull.rotation.y=-1.1;gull.rotation.z=sin(t*2)*.16
+ gull.children[1].rotation.z=sin(t*11)*.42;gull.children[2].rotation.z=-sin(t*11)*.42
+ gull.position.applyMatrix4(cars[0].matrix.compose(cars[0].position,cars[0].quaternion,cars[0].scale))
+ gull.rotation.y+=yaw(s)
+ drop.position.copy(point).add(new T.Vector3(0,3*(1-(a/.8)**2),0)).applyMatrix4(cars[0].matrix)
+ drop.scale.y=1.58
+ mess.visible=splatted;mess.position.copy(point)
+ let f=flight-3.16
+ rain.visible=f>=0&&f<.65&&!scared
+ if(rain.visible)rain.children.forEach((p,i)=>{
+ p.position.copy(point).add(new T.Vector3(f*2.7*cos(i*2.4),f*4-f*f*7,f*2.7*sin(i*2.4)));p.scale.setScalar(.8-f)
+ })
+ renderer.render(scene,camera)
+ }
+}
+

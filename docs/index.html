@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#112439"><meta name="apple-mobile-web-app-capable" content="yes">
+<title>Alpine Rail</title>
+<link rel="apple-touch-icon" href="touch.png"><link rel="icon" href="icon-192.png"><link rel="manifest" href="app.webmanifest">
+<style>
+@font-face{font-family:Inter;src:url(inter.woff2)}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+:root{--y:#ffcf38;--panel:#0c1c2ded;--g:clamp(17px,2.6vw,42px);--t:max(var(--g),env(safe-area-inset-top));--b:max(var(--g),env(safe-area-inset-bottom))}
+body{margin:0;font:600 16px Inter,sans-serif;color:white;background:#68bdef;overflow:hidden;overscroll-behavior:none}
+canvas,#hud,#overlay,#splash{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+#hud{pointer-events:none}
+button,input{pointer-events:auto;cursor:pointer;border:0;font:inherit;color:inherit;background:none;padding:0}
+button{touch-action:none;transition:background .15s,transform .08s;display:flex;align-items:center;justify-content:center}
+button:active,button.active{transform:translateY(2px) scale(.97);filter:brightness(.86)}
+button:focus-visible{outline:3px solid white;outline-offset:4px}
+svg{width:1.46em;height:1.46em;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:2}
+.panel,.tool{background:var(--panel);border:1px solid #ffffff29;box-shadow:0 4px 16px #09294930,inset 0 1px #ffffff0a}
+#route{position:absolute;left:var(--g);top:var(--t);border-radius:19px;padding:17px 19px 16px;width:clamp(298px,26vw,384px)}
+.flex{display:flex;align-items:center}
+#train{background:var(--y);color:#0d2030;border-radius:12px;width:44px;height:44px;margin-right:14px;display:grid;place-items:center}
+#train svg{width:29px;height:29px}
+small{display:block;text-transform:uppercase;color:#b7c9d7;font-size:11px;letter-spacing:1.55px;font-weight:740}
+#name{font-weight:770;font-size:21px;letter-spacing:-.7px;margin-top:3px}
+#distance{font-size:17px;color:var(--y);font-weight:730;margin-left:auto;padding-top:14px}
+#line{margin:17px 1px 2px 2px;background:#4c5b69;height:4px;position:relative;border-radius:5px}
+#line:before,#line:after{content:'';position:absolute;width:6px;height:6px;border-radius:100%;top:-3px;left:-2px;background:var(--y);border:2px solid var(--y)}
+#line:after{left:auto;right:-2px;background:#1d2d3a;border-color:white}
+#fill{background:var(--y);height:100%;border-radius:5px}
+nav{position:absolute;right:var(--g);top:var(--t);display:flex;gap:10px}
+.tool{width:49px;height:49px;border-radius:50%}
+@media(hover:hover){.tool:hover,#call:hover,#horn:hover,.alt:hover{background:#31465a} .pedal:hover{filter:brightness(1.08)}}
+#dial{position:absolute;left:var(--g);bottom:var(--b);width:clamp(176px,15.6vw,235px);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;font-size:clamp(16px,1.46vw,22px)}
+#dial svg{width:100%;height:100%;position:absolute;stroke:none;overflow:visible}
+#speed{font-size:3.15em;font-weight:760;letter-spacing:-.055em;line-height:1.04;text-align:center;margin-top:.39em}
+#unit{text-align:center;font-size:.78em;color:#d2dce6;letter-spacing:.025em}
+#limit{position:absolute;bottom:3.7%;right:0;border-radius:50%;width:27%;aspect-ratio:1;background:#fff;color:#151a20;display:grid;place-items:center;border:.27em solid #f54239;font-size:1.08em;letter-spacing:-.05em;font-weight:840;box-shadow:0 2px 7px #0004}
+#drive{position:absolute;bottom:var(--b);right:var(--g);display:grid;grid-template-columns:78px 177px;gap:12px}
+.pedal,#horn,#call{border-radius:19px;height:78px;gap:11px;font-weight:760;font-size:19px}
+.pedal{color:#122333;background:var(--y);box-shadow:0 4px #c68e1b,0 6px 15px #0002;justify-content:flex-start;padding:0 16px}
+.pedal svg{stroke-width:2.7}
+#brake{background:#f7fafc;box-shadow:0 4px #bec6cb,0 6px 15px #0002}
+kbd{font:700 13px Inter;border:1.5px solid #18263340;border-radius:7px;width:27px;height:27px;display:inline-grid;place-items:center;margin-left:auto}
+#call,#horn{flex-direction:column;gap:3px;font-weight:640;font-size:12px}
+#call svg,#horn svg{width:30px;height:30px;stroke-width:1.8}
+#call.busy{color:var(--y)}
+#rob{position:absolute;left:50%;transform:translateX(-50%);bottom:var(--b);display:flex;align-items:center;border-radius:49px 19px 19px 49px;padding:8px 23px 8px 8px;gap:13px;max-width:calc(100% - 645px);min-width:288px}
+#rob img{height:66px;width:66px;border-radius:50%;background:#ffd155}
+#rob small{color:var(--y);margin-bottom:4px;font-size:10px}
+#speech{font-size:15px;line-height:1.36;letter-spacing:-.2px}
+#overlay,#splash{display:grid;place-items:center;background:#08192c77;backdrop-filter:blur(6px);z-index:3}
+[hidden]{display:none!important}
+#modal{border-radius:26px;text-align:center;padding:28px;width:min(416px,92vw);max-height:94dvh;overflow:auto;touch-action:pan-y}
+#modal *{touch-action:pan-y}
+#modal h1{font-size:30px;letter-spacing:-1px;margin:10px 0}
+#modal small{color:var(--y)}
+#modal p,li{font-size:15px;color:#deebf5;line-height:1.55;font-weight:510}
+#modal ul{text-align:left;padding-left:20px}li{margin:9px 0}
+#modal button{width:100%;padding:14px;border-radius:14px;font-weight:700;margin-top:10px;background:#ffffff18}
+#modal .main{background:var(--y);color:#122333}
+#modal input{width:100%;font-size:13px;color:white;user-select:all;-webkit-user-select:all;text-align:center;cursor:text}
+#modal img{border-radius:15px;margin:12px auto;display:block;max-width:62%;height:auto}
+#splash{background:#102238;font-size:25px;color:var(--y);text-align:center;padding:30px}
+@media(max-width:1080px){#rob{max-width:314px;left:47%}#drive{grid-template-columns:67px 150px;gap:10px}.pedal,#call,#horn{height:68px}.pedal{gap:6px;padding:0 12px;font-size:17px}}
+@media(pointer:coarse),(max-width:810px){kbd{display:none}.pedal{justify-content:center}#drive{grid-template-columns:72px 132px}}
+@media(max-width:840px){#rob{bottom:calc(var(--b) + 184px);left:var(--g);transform:none;padding:5px 15px 5px 5px;gap:8px}#rob img{width:47px;height:47px}#speech{font-size:13px}#rob small{font-size:9px;margin-bottom:2px}nav{gap:6px}.tool{width:43px;height:43px}}
+@media(max-width:635px){:root{--g:12px}#route{width:100%;max-width:calc(100% - 82px);padding:12px 14px}#name{font-size:17px}#train{width:37px;height:37px;margin-right:10px}#distance{font-size:15px}#line{margin-top:12px}nav{flex-direction:column}#dial{width:36vw;font-size:3.3vw}#drive{grid-template-columns:15vw 31vw;gap:8px}.pedal,#call,#horn{height:16vw;font-size:4vw;border-radius:14px}.pedal{padding:0 5px}#call,#horn{font-size:11px}#call svg,#horn svg{width:25px;height:25px}#rob{bottom:calc(var(--b) + 39vw);max-width:calc(100% - 24px)}}
+@media(max-height:540px){:root{--g:12px}#route{transform:scale(.8);transform-origin:top left}#dial{width:132px;font-size:12px}#rob{left:46%;transform:translateX(-50%);bottom:var(--b);min-width:0;width:245px;padding:5px 12px 5px 5px;gap:7px}#speech{font-size:12px}#rob img{width:44px;height:44px}#rob small{font-size:9px;margin-bottom:1px}#drive{grid-template-columns:55px 110px;gap:8px}.pedal,#call,#horn{height:54px;border-radius:13px}.pedal{font-size:15px}#call svg,#horn svg{width:23px;height:23px}#call,#horn{font-size:10px}nav{gap:6px;flex-direction:row}.tool{width:39px;height:39px}kbd{display:none}}
+@media(max-height:540px) and (max-width:620px){#rob{width:182px;left:45%}#rob img{width:32px;height:32px}#dial{width:105px;font-size:10px}#route{transform:scale(.68);width:280px}#drive{grid-template-columns:49px 87px}.pedal{font-size:13px}}
+</style></head>
+<body>
+<canvas id="world"></canvas>
+<main id="hud">
+<section id="route" class="panel"><div class="flex"><div id="train"></div><div><small id="stage">Next stop</small><div id="name">Linden Bay</div></div><span id="distance">640 m</span></div><div id="line"><div id="fill"></div></div></section>
+<nav><button id="share" class="tool" title="Share"></button><button id="help" class="tool" title="How to play"></button><button id="sound" class="tool" title="Sound (M)"></button><button id="cam" class="tool" title="Change camera (C)"></button><button id="pause" class="tool" title="Pause (P)"></button></nav>
+<div id="dial" class="panel"><svg viewBox="0 0 200 200" id="gauge"></svg><div><div id="speed">0</div><div id="unit">km/h</div></div><div id="limit">80</div></div>
+<aside id="rob" class="panel"><img src="rob.svg" alt=""><div><small>Uncle Rob</small><div id="speech">Hold Power to get rolling!</div></div></aside>
+<div id="drive"><button id="call" class="panel" title="Call the seagull (B)"></button><button class="pedal" id="power"></button><button id="horn" class="panel" title="Horn (H)"></button><button class="pedal" id="brake"></button></div>
+</main>
+<div id="overlay" hidden><section id="modal" class="panel" role="dialog" aria-modal="true"></section></div>
+<div id="splash">Alpine Rail</div><script src="game.js"></script></body></html>
