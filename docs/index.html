@@ -201,6 +201,22 @@ footer{display:flex;justify-content:space-between;gap:10px;align-items:center;ma
 }
 @media(min-width:651px) and (max-width:885px){#cue{top:calc(var(--t) + 181px)}}
 @media(max-width:375px){#levels{left:calc(var(--g) + 143px)}}
+#cue{text-align:center;top:calc(var(--t) + 90px);border-radius:24px;font-size:clamp(18px,2vw,29px)}
+#coach{position:relative;margin:17px 17px 9px;height:6px;border-radius:9px;background:#13253b75}
+#coach i,#miniTrain{position:absolute;top:50%;width:30px;height:30px;transform:translate(-50%,-50%);border-radius:50%}
+#coach i{left:100%;background:#d22337;border:3px solid #fff}
+#miniTrain{background:white;font-size:19px;line-height:30px;transform:translate(-50%,-50%) scaleX(-1);box-shadow:0 2px 5px #13253b42}
+#cue.stop #coach i{background:#49e2a4;box-shadow:0 0 0 4px #4ae89e}
+#brake.glow:after{content:'👆';position:absolute;right:4%;bottom:0;font-size:30px;filter:drop-shadow(0 2px 2px #0004)}
+#brake{position:relative}#brake.glow kbd{visibility:hidden}
+.stopRow{display:flex;align-items:center;justify-content:space-between;text-align:left;border-top:1px solid #ffffff33;padding:9px 0;gap:6px}
+.stopRow span{display:block;color:#b7c9d7;font-size:13px;margin-top:3px}
+.stopRow>b{color:var(--y);font-size:21px}
+@media(max-width:960px){#cue{top:calc(var(--t) + 176px)}}
+@media(max-width:650px){#cue{top:154px;max-width:calc(100% - 84px);font-size:clamp(15px,4.7vw,19px)}}
+@media(max-height:580px){#cue{top:calc(var(--t) + 48px);left:60%;font-size:16px;padding:7px 12px}#coach{margin:14px 13px 9px}#brake.glow:after{font-size:21px}}
+@media(max-height:580px) and (max-width:750px){#cue{top:calc(var(--t) + 50px);left:70%;font-size:14px}}
+@media(max-width:635px) and (min-height:541px){#rob{bottom:calc(var(--b) + 39vw + 52px);min-width:0}#brake.glow:after{font-size:20px;right:0;bottom:-5px}}
 </style></head>
 <body>
 <canvas id="world"></canvas>
@@ -209,7 +225,9 @@ footer{display:flex;justify-content:space-between;gap:10px;align-items:center;ma
 <button id="build" title="Build a train (T)"><svg viewBox="0 0 24 24"><path d="M2 17h19v-6h-5V5H9v6H6V8H4v3H2zm8-9h3M8 20h.1m6 0h.1m4 0h.1" stroke-width="2.4"/></svg>Build a train</button><button id="levels" class="panel" title="Choose a level (L)"><span id="levelIcon">🏔️</span> Levels</button><nav><button id="share" class="tool" title="Share"></button><button id="help" class="tool" title="How to play"></button><button id="sound" class="tool" title="Sound (M)"></button><button id="cam" class="tool" title="Change camera (C)"></button><button id="pause" class="tool" title="Pause (P)"></button></nav>
 <div id="dial" class="panel"><svg viewBox="0 0 200 200" id="gauge"></svg><div><div id="speed">0</div><div id="unit">km/h</div></div><div id="limit">80</div></div>
 <aside id="rob" class="panel"><img src="rob.svg" alt=""><div><small>Uncle Rob</small><div id="speech">Hold Power to get rolling!</div></div></aside>
-<div id="cue" hidden></div><div id="drive"><button id="leap" title="Jump (J)"><svg viewBox="0 0 32 32"><path d="M2 24a14 14 0 0 1 28 0" stroke="#ff6784" stroke-width="4"/><path d="M5 24a11 11 0 0 1 22 0" stroke="#ffd044" stroke-width="3"/><path d="M8 24a8 8 0 0 1 16 0" stroke="#49e8bd" stroke-width="3"/></svg>Jump</button><span id="count"></span><button id="call" class="panel" title="Call the seagull (B)"></button><button class="pedal" id="power"></button><button id="horn" class="panel" title="Horn (H)"></button><button class="pedal" id="brake"></button></div>
+<div id="cue" role="status" hidden><span id="cueText"></span>
+ <div id="coach" hidden aria-hidden="true"><i></i><b id="miniTrain">🚂</b></div>
+</div><div id="drive"><button id="leap" title="Jump (J)"><svg viewBox="0 0 32 32"><path d="M2 24a14 14 0 0 1 28 0" stroke="#ff6784" stroke-width="4"/><path d="M5 24a11 11 0 0 1 22 0" stroke="#ffd044" stroke-width="3"/><path d="M8 24a8 8 0 0 1 16 0" stroke="#49e8bd" stroke-width="3"/></svg>Jump</button><span id="count"></span><button id="call" class="panel" title="Call the seagull (B)"></button><button class="pedal" id="power"></button><button id="horn" class="panel" title="Horn (H)"></button><button class="pedal" id="brake"></button></div>
 </main>
 <section id="shed" role="dialog" aria-label="Build a train" aria-modal="true" hidden>
  <div id="workbench">

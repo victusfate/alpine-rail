@@ -1,3 +1,4 @@
+import {visitors,friends,shuffleBag,tricks} from './visits'
 import {routes,readRoute,remember,best} from './levels'
 import {workshop} from './builder'
 import {readTrain} from './stock'
@@ -35,11 +36,30 @@ $('gauge').innerHTML=marks+'<circle id="pin" r="5" fill="#ffce37"/>'
 let current=readRoute()
 sound.setRoute(current.id)
 let train=readTrain(),leap=-1,building=false,showEngine=false
-let waveUntil=0,jump=-1,approach='',assisted=true,birdType=0,poops=0,beardUntil=0
+let jump=-1,approach='',assisted=true,birdType=0,poops=0,beardUntil=0
 const unlock=sound.unlock
 let muted=false,paused=false,drive=false,brake=false,mode=0,s=0,v=0,t=0,leg=0,score=0,penalty=0,dwell=0,flight=-1,scared=0,splat=false,nextBird=11,tip='',until=0,bonus=0,install
 let say=(words,duration=2.7)=>{tip=words;until=t+duration}
 
+const gullTrick=shuffleBag(tricks.map((_,i)=>i))
+const toys=visitors(kind=>{
+ sound.squeak(kind)
+ say(friends[kind],2)
+})
+let justResumed=false,friend=null,elapsed=0,report=[],stopHelp='',coastStart=0
+function formatTime(){
+ const sec=Math.floor(elapsed)
+ return Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')
+}
+function clearForToys(){
+ return !paused&&!dwell&&!approach&&jump<0&&leap<0&&flight<0&&
+  !showEngine&&(mode===0||mode===2)&&(!leg||s-stops[leg-1].s>60||v===0)
+}
+$('world').onpointerdown=e=>{
+ if(clearForToys()&&friend&&draw.hitToy(e.clientX,e.clientY)){
+  unlock();toys.greet(true)
+ }
+}
 const deceleration=3.6, tapSeconds=.3
 const stoppingDistance=()=>v*v/(2*deceleration)
 const manualCue=()=>stoppingDistance()+Math.min(.55*v,12)
@@ -66,13 +86,14 @@ for(let id of ['power','brake']){
 }
 $('sound').onclick=()=>{muted=sound.toggle();$('sound').innerHTML=icon(muted?'mute':'sound')}
 $('horn').onclick=()=>{
- unlock();waveUntil=t+3;showEngine=false;sound.effect(train?.horn||'blast')
+ unlock();showEngine=false;sound.effect(train?.horn||'blast')
  if(flight>=0&&flight<2.36&&!scared){scared=flight||.001;say("Phew! Nice save, driver!")}
+ else if(clearForToys())toys.greet(true)
  else if(flight<0)say('Toot toot! All aboard!',1.6)
 }
 function call(){
  if(flight>=0&&flight<4.15||jump>=0||leap>=0)return
- showEngine=false;birdType=[0,1,2,0,0][poops%5]
+ showEngine=false;birdType=gullTrick()
  sound.effect('squawk')
  flight=0;scared=0;splat=false;nextBird=t+35;mode=0;say('Seagull! Honk to scare it off!',2.36)
 }
@@ -98,7 +119,8 @@ function finish(){
  const next=routes[(routes.indexOf(current)+1)%routes.length]
  remember(current,score)
  const title=routes.every(r=>best(r)!==null)?'All five routes complete!':'You made it!'
- modal(title,'<p>'+current.icon+' '+current.name+' · 3 stops</p><h1>'+score+' / 300</h1>',[
+ const results=report.map((r,i)=>'<div class="stopRow"><div><b>'+stops[i].name+'</b><span>'+r.accuracy+' · '+r.hint+'</span>'+(r.speedTip?'<span>'+r.speedTip+'</span>':'')+'</div><b>'+r.points+'</b></div>').join('')
+ modal(title,'<p>'+current.icon+' '+current.name+' · Trip time '+formatTime()+'</p><h1>'+score+' / 300</h1>'+results,[
  ['Next · '+next.icon+' '+next.name,()=>playLevel(next)],['Choose a level',showLevels],['Drive again',reset],['Share the game',$('share').onclick]
  ])
 }
@@ -119,10 +141,10 @@ function showLevels(){
  }
 }
 $('levels').onclick=showLevels
-function resume(){if(leg>=3){reset();return}paused=false;$('overlay').hidden=true;$('hud').inert=false;unlock()}
+function resume(){if(leg>=3){reset();return}justResumed=true;paused=false;$('overlay').hidden=true;$('hud').inert=false;unlock()}
 function reset(){
  showEngine=false
- leg=s=v=score=t=penalty=dwell=mode=scared=until=bonus=0;flight=-1;nextBird=11;splat=false;approach='';jump=leap=-1;poops=beardUntil=waveUntil=0;resume()
+ leg=s=v=score=t=penalty=dwell=mode=scared=until=bonus=0;flight=-1;nextBird=11;splat=false;approach='';jump=leap=-1;poops=beardUntil=elapsed=0;stopHelp='';report=[];friend=null;toys.reset();resume()
 }
 function modal(title,body,buttons){
  paused=true;release();sound.pause();$('hud').inert=true;$('overlay').hidden=false
@@ -134,11 +156,11 @@ function modal(title,body,buttons){
 let installHelp=nativeApp?'':'<p><b>Install on iPad</b><br>In Safari, tap Share → Add to Home Screen → Add. Keep Open as Web App on if shown.</p><p><b>Install on Android</b><br>In Chrome, tap ⋮ → Add to Home screen → Install.</p>'
 function installBtns(){return install?[['Install Alpine Rail',async()=>{await install.prompt();install=null;resume()}]]:[]}
 window.addEventListener('beforeinstallprompt',e=>{install=e})
-$('pause').onclick=()=>modal('Paused','<p>'+score+' points · Stop '+(leg+1)+' of 3 · '+stops[leg].name+'</p>',[['Resume',resume],['Choose a level',showLevels],['Station help · '+(assisted?'On':'Off'),e=>{
- assisted=!assisted;approach=''
+$('pause').onclick=()=>modal('Paused','<p>'+score+' points · '+formatTime()+' · Stop '+(leg+1)+' of 3 · '+stops[leg].name+'</p>',[['Resume',resume],['Choose a level',showLevels],['Station help · '+(assisted?'On':'Off'),e=>{
+ assisted=!assisted;approach='';stopHelp=''
  e.target.textContent='Station help · '+(assisted?'On':'Off')
  }],['Music · '+(sound.music?'On':'Off'),e=>{e.target.textContent='Music · '+(sound.toggleMusic()?'On':'Off')}],['How to play',$('help').onclick],...installBtns(),['Restart route',reset]])
-$('help').onclick=()=>modal('How to play','<ul><li>Tap <b>Levels</b> (L) to choose a ride. Picking a different level starts a new trip with your train.</li><li>Tap <b>Build a train</b> (T). Pick an engine, add cars, paint the caboose and choose a horn. Tap Drive to save. Try <b>Jump</b> (J) for a rainbow leap.</li><li>Hold <b>Power</b> (W or ↑) to accelerate. Release to coast.</li><li>Let go of yellow at the station call. Tap the glowing <b>red brake</b>. Uncle Rob helps you stop, even if you miss it!</li><li>At 110 km/h the train bounces off the rails and hops back on. Watch for the flying suitcases!</li><li>Honk for a wave from the teddy bear! Call the <b>Bird</b> (B). Honk (H) before it poops, or enjoy the splat!</li><li>Pause to change music or switch off station help for manual stops. In manual mode hold Brake (S, ↓ or Space) to stop within 15 m. C switches views. M toggles sound.</li></ul>'+installHelp,[['Let’s go!',resume],...installBtns()])
+$('help').onclick=()=>modal('How to play','<ul><li>Tap <b>Levels</b> (L) to choose a ride. Picking a different level starts a new trip with your train.</li><li>Tap <b>Build a train</b> (T). Pick an engine, add cars, paint the caboose and choose a horn. Tap Drive to save. Try <b>Jump</b> (J) for a rainbow leap.</li><li>Hold <b>Power</b> (W or ↑) to accelerate. Release to coast.</li><li>Let go of yellow at the station call. Tap the glowing <b>red brake</b>. Watch the little train reach the red dot. Uncle Rob helps you stop, even if you miss it! Stars show how close you got. Speeding costs points. Trip time is just for fun.</li><li>At 110 km/h the train bounces off the rails and hops back on. Watch for the flying suitcases!</li><li>Toys visit as you drive. Tap a toy or honk for a surprise! Call the <b>Bird</b> (B). Honk (H) before it poops, or see what it drops!</li><li>Pause to change music or switch off station help for manual stops. In manual mode hold Brake (S, ↓ or Space) to stop within 15 m. C switches views. M toggles sound.</li></ul>'+installHelp,[['Let’s go!',resume],...installBtns()])
 $('share').onclick=()=>{
  let url=nativeApp||location.hostname.endsWith('preview.chatgpt.site')?'https://victusfate.github.io/alpine-rail/':new URL('./',location.href).href,qr=qrcode(0,'M');qr.addData(url);qr.make()
  modal('Share the ride',qr.createImgTag(5,20,'Scan to play')+'<input readonly aria-label="Game link">'+installHelp,[
@@ -158,6 +180,13 @@ window.onblur=release
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&!paused)$('pause').click()})
 function arrival(dist){
  bonus=Math.max(0,100-Math.round(Math.abs(dist)*3+penalty))
+ const metres=Math.abs(dist)
+ const accuracy=metres<.5?'Bullseye!':Math.round(metres)+' m '+(dist>0?'early':'past')
+ const hint=metres>=2?(dist>0?'Brake later':'Brake sooner'):stopHelp||'Nice braking!'
+ const speedTip=penalty>=.5?'Coast sooner to stay under '+stops[leg].limit+' km/h':''
+
+ report.push({accuracy,hint,speedTip,stars:metres<2?3:metres<7?2:1,points:bonus})
+ stopHelp=''
  score+=bonus;dwell=3.6;release();splat=false;approach=''
  sound.say(leg===2?'win':'nice')
 }
@@ -182,13 +211,14 @@ function move(dt){
  // Reserve enough track for the 110 km/h bounce and a full warning after landing.
  const roomToBounce=drive&&!pressed&&v>26&&distance>240+(110/3.6-v)*24
  if(!approach&&v>0&&distance<=brakingDistance+7.6*v&&!roomToBounce){
-  approach='coast';sound.say('ahead')
+  approach='coast';coastStart=distance;sound.say('ahead')
  }
  if(approach==='coast'&&distance<=(assisted?brakingDistance+4*v:manualCue())){
   approach='red';sound.say('red')
  }
  if(assisted&&approach){
   if(approach!=='stopping'&&(pressed||distance<=brakingDistance+.55*v)){
+   stopHelp=!pressed?'Rob helped':approach==='red'?'Great tap!':'Wait for red'
    approach='stopping'
    // Give the tap an immediate bite, capped at 10% of speed for slow approaches.
    assistBoost=pressed?Math.min(tapSeconds,.1*v/deceleration):0
@@ -219,7 +249,9 @@ function move(dt){
   sound.effect('boing');sound.say('whoa')
  }
 }
-function update(dt){
+function update(dt,clockDt=dt){
+ // Count from first movement to the last stop, including boarding but never pause.
+ if((elapsed>0||v>0||drive&&!brake)&&report.length<3)elapsed+=clockDt
  t+=dt
  if(s>16)showEngine=false
  if(leap>=0){
@@ -248,15 +280,23 @@ function update(dt){
  return
  }
  if(!dwell&&Math.abs(d)<=15&&v===0)arrival(d)
- if(v>0&&t>nextBird&&flight<0&&d>240&&mode===0&&jump<0&&!approach)call()
+ if(v>0&&t>nextBird&&flight<0&&d>240&&mode===0&&jump<0&&!approach&&!friend)call()
  if(flight>=0){
  let was=flight;flight+=dt
- if(was<3.16&&flight>=3.16&&!scared){splat=true;poops+=birdType===2?3:1;sound.effect('plop')
+ if(was<3.16&&flight>=3.16&&!scared){
+  const [,words,count]=tricks[birdType]
+  splat=count?birdType+1:0
+  poops+=count
+  if(birdType===5){sound.squeak('duck');beardUntil=0}
+  else sound.effect('plop')
   if(birdType===1)beardUntil=t+3
-  if(!approach&&!dwell)sound.say(birdType===1?'beard':'poop')
-  say(['SPLAT! Right on the roof!','Right in my beard!','Triple poop!'][birdType],3)}
+  if(birdType===4)sound.effect('boing')
+  if(!approach&&!dwell&&count)sound.say(birdType===1?'beard':'poop')
+  say(words,3)
+ }
  if(flight>6)flight=-1
  }
+ friend=toys.tick(dt,v>0,clearForToys())
  $('call').classList.toggle('busy',flight>=0&&flight<4.15)
  $('count').textContent=poops?'💩 '+poops:''
  $('rob').classList.toggle('messy',beardUntil>t)
@@ -265,10 +305,19 @@ function update(dt){
  $('brake').classList.toggle('active',brake||tapLeft>0||assistBoost>0)
  $('brake').classList.toggle('glow',red)
  $('power').classList.toggle('dim',!!approach||dwell>0)
- const cue=dwell?'⭐ ⭐ ⭐':jump>=0?(jump<2.22?'Hold on!':'My sandwiches!'):approach==='stopping'?'Slowing down…':red?(assisted?'Tap Brake!':'Hold Brake!'):approach==='coast'?'Let go of yellow!':flight>=3.16&&flight<4.65&&!scared?['SPLAT!','Oops!','TRIPLE SPLAT!'][birdType]:v*3.6>100?'Bounce at 110!':''
+ const result=report[leg]
+ const cue=dwell?'⭐'.repeat(result.stars)+' '+result.accuracy:jump>=0?(jump<2.22?'Hold on!':'My sandwiches!'):approach==='stopping'?'✓ Slowing down…':red?(assisted?'✋ Tap Brake!':'✋ Hold Brake!'):approach==='coast'?'🖐 Let go of yellow!':flight>=3.16&&flight<4.65&&!scared?tricks[birdType][0]:v*3.6>100?'Bounce at 110!':''
  $('cue').hidden=!cue
  $('cue').className=red?'stop':dwell||approach==='stopping'?'success':''
- $('cue').textContent=cue
+ const guide=approach==='coast'||red
+ if($('cueText').textContent!==cue)$('cueText').textContent=cue
+ $('coach').hidden=!guide
+ if(guide){
+  // Show the distance left before the red cue, adjusted for the current speed.
+  const target=assisted?v*v/6.2+4*v:manualCue()
+  const progress=red?1:Math.max(0,Math.min(1,(coastStart-d)/Math.max(.01,coastStart-target)))
+  $('miniTrain').style.left=100*progress+'%'
+ }
 
  sound.mix(jump>=0?0:v)
  $('name').textContent=stop.name;$('limit').textContent=stop.limit
@@ -279,7 +328,7 @@ function update(dt){
  let speed=Math.round(v*3.6),warning=over||red
  $('speed').textContent=speed;$('speed').style.color=warning?'#ff8063':'white'
  $('meter').setAttribute('d',arc(speed));let [cx,cy]=xy(speed,88);$('pin').setAttribute('cx',cx);$('pin').setAttribute('cy',cy)
- $('speech').textContent=dwell?'Nice stop! '+score+' points so far.':jump>=0?'My luggage is flying!':approach==='stopping'?'I’ll help you stop!':red?(assisted?'Tap the red brake!':'Hold the red brake!'):approach?'Station ahead!':(brake||tapLeft>0)&&v>0?'Braking… '+Math.ceil(stoppingDistance())+' m to stop.':over?'Slow down to '+stop.limit+' km/h!':until>t?tip:v===0?'Hold Power to get rolling!':d<60?'Easy now. Stop within 15 m.':v*3.6>stop.limit-7?'Release Power to coast.':'Next up, '+stop.name+'!'
+ $('speech').textContent=dwell?result.hint+' · '+bonus+' points':jump>=0?'My luggage is flying!':approach==='stopping'?'I’ll help you stop!':red?(assisted?'Tap the red brake!':'Hold the red brake!'):approach?'Station ahead!':(brake||tapLeft>0)&&v>0?'Braking… '+Math.ceil(stoppingDistance())+' m to stop.':over?'Slow down to '+stop.limit+' km/h!':until>t?tip:v===0?'Hold Power to get rolling!':d<60?'Easy now. Stop within 15 m.':v*3.6>stop.limit-7?'Release Power to coast.':'Next up, '+stop.name+'!'
 }
 let draw
 try{draw=createWorld($('world'),train)}catch(e){$('splash').textContent='This train needs WebGL 2. Try a recent version of Safari or Chrome.';throw e}
@@ -299,11 +348,11 @@ $('build').onclick=()=>{
 let last=performance.now(),dirty=true,drawnAt=-1
 window.addEventListener('resize',()=>dirty=true)
 function animate(now){
- let dt=Math.max(0,Math.min(.14,(now-last)/1000));last=now
+ const clockDt=Math.max(0,(now-last)/1000),dt=Math.min(.14,clockDt);last=now
  if(!paused){
- let change=leap>=0||animate.leap!==leap||now-drawnAt>125||v!==0||drive||flight>=0||jump>=0||animate.jump!==jump||mode!==animate.mode||dirty||animate.s!==s
- update(dt)
- if(change||flight>=0||splat!==animate.splat){draw(s,jump>=0||leap>=0?0:showEngine?3:mode,t,flight,splat,scared,jump,birdType,t<waveUntil,leap);drawnAt=now;animate.leap=leap;animate.jump=jump;dirty=false;animate.splat=splat;animate.mode=mode;animate.s=s;$('splash').hidden=true}
+ let change=friend&&!friend.idle||leap>=0||animate.leap!==leap||now-drawnAt>125||v!==0||drive||flight>=0||jump>=0||animate.jump!==jump||mode!==animate.mode||dirty||animate.s!==s
+ update(dt,justResumed?0:clockDt);justResumed=false
+ if(change||friend&&!friend.idle||flight>=0||splat!==animate.splat){draw(s,jump>=0||leap>=0?0:showEngine?3:mode,t,flight,splat,scared,jump,birdType,friend,leap);drawnAt=now;animate.leap=leap;animate.jump=jump;dirty=false;animate.splat=splat;animate.mode=mode;animate.s=s;$('splash').hidden=true}
  }
  requestAnimationFrame(animate)
 }

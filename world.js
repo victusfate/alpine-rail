@@ -1,3 +1,4 @@
+import {toyShow,bigPoop} from './toys'
 import {readRoute} from './levels'
 import {makeStock} from './stock'
 import * as T from 'three'
@@ -431,7 +432,7 @@ function segment(start){
  }
  for(let j=0;j<route.trees;j++){
  let s=start+rand()*80,x=7+rand()**2*115
- if(station(s)&&x<24||x<30&&meadows.some(m=>abs(m-s)<8))continue
+ if(station(s)&&x<24||x<10)continue
  if(x<15&&rand()<.64)continue
  let y=ground(s,x)
  if((theme==="ride"||theme==="frost")&&rand()<.24&&x<31)b.ring(...pos(s,x,y-1.9),1+rand()*4,2+rand()*4,2+rand()*4,pick([0x94908b,0x797d79,0x989fa0]),6,.55,1,.48)
@@ -504,8 +505,7 @@ function bird(){
 }
 
 
-// Clear paths between the mountain meadow and the side of the railway.
-const meadows=[1,155,315,477,759,912,1075,1236,1390,1597,1756,1916,2077,2236,2370,2532,2688]
+// The same bear also rides in the buildable teddy wagon.
 function teddy(){
  const root=new T.Group(),torso=new T.Group(),head=new T.Group()
  root.add(torso);torso.add(head)
@@ -546,24 +546,20 @@ function teddy(){
  }
  ball(torso,green,0,1.36,.62,.118,.114,.084)
  root.scale.setScalar(1.55)
- function walk(s,t,wave){
-  const at=meadows.find(a=>a>s-19&&a<s+170&&!station(a))
-  root.visible=at!==undefined
-  if(!root.visible)return
-  const near=at-s,u=at+2.2*sin(t*.72),slope=T.MathUtils.smoothstep(near,13,134)
-  const x=(at===1?7.62:5.84)+20*slope+1.04*sin(t*.86),step=sin(t*6.7)
-  root.position.set(X(u)+x,ground(u,x)+.069*abs(step)+(wave ? .34*abs(sin(t*5)):0),-u)
-  root.rotation.y=yaw(u)-.56-.74*slope+.25*sin(t*.84)
+ function pose(t,power){
+  const step=sin(t*6.7)
+  root.position.y=.069*abs(step)+power*.29*abs(sin(t*5))
+  root.rotation.y=.18*sin(t*1.8)
   head.rotation.z=.086*sin(t*3.35)
   head.rotation.y=.14*cos(t*2)
   torso.rotation.z=.047*step
   for(let {arm,leg,k} of limbs){
-   arm.rotation.z=k*(wave||k<0&&near<25?2.13+.49*sin(t*10):.52)
+   arm.rotation.z=k*(power>.2||k<0?2.13+.49*sin(t*10):.52)
    arm.rotation.x=-.49*step*k
    leg.rotation.x=.5*step*k
   }
  }
- return {root,walk}
+ return {root,pose}
 }
 function suitcase(i){
  let b=new Batch()
@@ -614,11 +610,11 @@ export function createWorld(canvas,config=null){
  }
  cars[0].add(mess);scene.add(gull,drop)
  let rain=new T.Group()
- for(let i=0;i<10;i++){let part=drop.clone();rain.add(part)}
+ for(let i=0;i<10;i++){let part=drop.clone();part.material=drop.material.clone();rain.add(part)}
  cars[0].add(rain)
- const bear=teddy(),bags=Array.from({length:9},(_,i)=>suitcase(i))
+ const show=toyShow(scene,teddy()),poop=bigPoop(),bags=Array.from({length:9},(_,i)=>suitcase(i))
  const flock=[gull.clone(),gull.clone()],extra=[mess.clone(),mess.clone()],drops=[drop.clone(),drop.clone()]
- scene.add(bear.root,...bags,...flock,...drops)
+ scene.add(poop,...bags,...flock,...drops)
  cars[0].add(...extra)
  let size=1
  // Reuse the renderer for transparent, side-on portraits of the actual rolling stock.
@@ -690,6 +686,22 @@ export function createWorld(canvas,config=null){
   scene.add(puff);return puff
  })
  const candy=[0xff414d,0xff9e13,0xffe037,0x32d685,0x3db6ff,0xa16afe]
+ // The gull wears a clue to its next trick.
+ const crown=new Batch(),cap=new Batch(),ribbons=new Batch()
+ crown.ring(0,.55,-.44,.235,.16,.235,0xffb508,12,1.17)
+ for(let i=0;i<6;i++){
+  const a=i*PI/3
+  crown.ring(.187*cos(a),.7,-.44+.187*sin(a),.108,.215,.108,0xffcf12,6)
+  crown.ring(.25*cos(a),.6,-.44+.25*sin(a),.038,.062,.038,0xff255c,6,1)
+  ribbons.box((i-2.5)*.108,.06,1.57,.109,.052,1.78,candy[i])
+ }
+ cap.ring(0,.48,-.44,.298,.205,.3,0xff78b5,14,.64)
+ for(let i=0;i<9;i++){
+  const a=i*tau/9
+  cap.ring(.27*cos(a),.46,-.44+.27*sin(a),.081,.083,.077,white,6,1)
+ }
+ const costumes=[ribbons.mesh(base),crown.mesh(),cap.mesh()]
+ gull.add(...costumes)
  const sparkGeo=new T.Shape()
  for(let j=0;j<10;j++){
   const a=j*PI/5,r=j%2?.47:1
@@ -718,19 +730,20 @@ export function createWorld(canvas,config=null){
  size=max(1,min(1.5,1.1/camera.aspect))
  }
  resize();window.addEventListener('resize',resize)
- function draw(s,mode,t,flight,splatted,scared,jump=-1,birdType=0,wave=false,leap=-1){
+ function draw(s,mode,t,flight,splatted,scared,jump=-1,birdType=0,friend=null,leap=-1){
  let idx=Math.floor((s-80)/80)
  for(let [i,m] of chunks)if(i<idx||i>idx+6){scene.remove(m);m.children.forEach(c=>c.geometry.dispose());chunks.delete(i)}
  for(let i=idx;i<=idx+6;i++)if(!chunks.has(i)){
  let m=segment(i*80);chunks.set(i,m);scene.add(m)
  }
- bear.walk(s,t,wave)
+
  const bounce=jump<0?0:sin(PI*jump/4.6)
  const air=leap<0?0:4*leap*(1-leap)
  const lift=air*9.4
  let l=s
  cars.forEach((car,j)=>{
  if(j)l=advance(l,offsets[j]-offsets[j-1])
+ car.scale.setScalar(1)
  car.userData.turn?.(s)
  const hop=bounce*(1.56+1.12*abs(sin(jump*3.1-j*.55)))
  car.position.set(X(l)-bounce*(3.21-j*.78),hop+lift,-l)
@@ -762,26 +775,50 @@ export function createWorld(canvas,config=null){
  }
  hills.position.set(camera.position.x,0,camera.position.z);sky.position.copy(camera.position)
  weather.position.copy(camera.position);weather.userData.tick?.(t,s)
+ const wash=birdType===5&&flight>3.16?sin(PI*(flight-3.16)/2.84):0
+ show.draw(friend,t,cars[0],cars,wash)
+ costumes.forEach((piece,i)=>piece.visible=flight>=0&&birdType===i+3)
  gull.visible=flight>=0&&flight<6
  drop.visible=flight>2.36&&flight<3.16&&!scared
  let a=flight-2.36,evade=scared?max(0,flight-scared):0
  let point=config?new T.Vector3(0,4.08,2.72):new T.Vector3(0,4.096,3.97)
  gull.position.copy(point).add(new T.Vector3(a*4,3+.57*a*a+evade*5,a*-1.8))
  if(mode===1)gull.position.z-=frontDistance+11
+ if(birdType===3)gull.position.y+=.91*sin(a*4)
+ if(birdType===4)gull.position.y+=1.1
+ if(birdType===5)gull.position.x+=1.75*sin(a*3)
  gull.rotation.y=-1.1;gull.rotation.z=sin(t*2)*.16
  gull.children[1].rotation.z=sin(t*11)*.42;gull.children[2].rotation.z=-sin(t*11)*.42
  gull.position.applyMatrix4(cars[0].matrix.compose(cars[0].position,cars[0].quaternion,cars[0].scale))
  gull.rotation.y+=yaw(s)
  drop.position.copy(point).add(new T.Vector3(0,3*(1-(a/.8)**2),0)).applyMatrix4(cars[0].matrix)
  drop.scale.y=1.58
- mess.visible=splatted;mess.position.copy(point)
+ if(drop.visible&&birdType===4)drop.visible=false
+ if(drop.visible&&birdType===5){drop.material.color.setHex(0x43deff);drop.scale.setScalar(.96)}
+ else{drop.material.color.setHex(birdType===3?candy[Math.floor(flight*9)%6]:white);drop.scale.set(1,1.58,1)}
+ mess.visible=!!splatted;mess.position.copy(point)
+ if(mess.userData.variant!==splatted){
+  mess.children.forEach((spot,i)=>spot.material.color.setHex(splatted===4?candy[i%6]:splatted===5?0x90522c:0xffffff))
+  mess.userData.variant=splatted
+ }
+ poop.visible=splatted===5||birdType===4&&flight>2.36&&flight<3.16&&!scared
+ if(poop.visible){
+  const falling=birdType===4&&flight>2.36&&flight<3.16&&!scared
+  const u=falling?a/.8:1
+  poop.position.copy(point);poop.position.y+=3.87*(1-u*u)
+  poop.position.applyMatrix4(cars[0].matrix)
+  poop.quaternion.copy(cars[0].quaternion);poop.rotateY(-.35+sin(t*4)*.18)
+  poop.scale.copy(cars[0].scale).multiplyScalar(.99+.14*sin(t*6))
+ }
  let f=flight-3.16
  rain.visible=f>=0&&f<.65&&!scared
  if(rain.visible)rain.children.forEach((p,i)=>{
- p.position.copy(point).add(new T.Vector3(f*2.7*cos(i*2.4),f*4-f*f*7,f*2.7*sin(i*2.4)));p.scale.setScalar(.8-f)
+ const distance=birdType>=3?6:2.7
+  p.material.color.setHex(birdType===3?candy[i%6]:birdType===4?0x90522c:birdType===5?0x71deff:white)
+  p.position.copy(point).add(new T.Vector3(f*distance*cos(i*2.4),f*(distance+1.3)-f*f*7,f*distance*sin(i*2.4)));p.scale.setScalar((.8-f)*(birdType>=3?2:1))
  })
- gull.scale.setScalar(birdType===1?1.63:1.14)
- mess.scale.setScalar(birdType===1?1.58:1)
+ gull.scale.setScalar(birdType===1||birdType===4?1.63:1.14)
+ mess.scale.setScalar(splatted===2||splatted===4?1.58:1)
  for(let j=0;j<2;j++){
   const k=j?1:-1
   const offset=new T.Vector3(k*(config?.84:.63),config&&k<0?1.19:0,k*(config?1.31:2.2))
@@ -793,7 +830,7 @@ export function createWorld(canvas,config=null){
   friend.children[2].rotation.z=-friend.children[1].rotation.z
   drops[j].visible=drop.visible&&birdType===2
   drops[j].position.copy(drop.position).add(new T.Vector3(k*(.63+3.22*(1-a/.8)),0,k*2.2).applyQuaternion(cars[0].quaternion))
-  extra[j].visible=splatted&&birdType===2
+  extra[j].visible=splatted===3
   extra[j].position.copy(point).add(offset)
  }
  if(jump>=0){
@@ -840,6 +877,7 @@ export function createWorld(canvas,config=null){
  })
  renderer.render(scene,camera)
  }
+ draw.hitToy=(x,y)=>show.hit(x,y,camera)
  draw.changeRoute=changeRoute;draw.assemble=assemble;draw.portrait=portrait
  return draw
 }

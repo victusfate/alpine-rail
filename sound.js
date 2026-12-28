@@ -58,6 +58,7 @@ function unlock(){
  if(ctx.state!=='running')ctx.resume().catch(()=>{})
 }
 export const sound={
+ squeak,
  unlock(){testing=false;previewId++;unlock()},
  preview(name){
   if(muted)return
@@ -92,5 +93,26 @@ export const sound={
   volume('ride',music?(duck ? .085:levels.ride):0)
   volume('rail',Math.min(1,speed/13)*(duck ? .09:levels.rail))
   if(active.rail)active.rail.src.playbackRate.value=.56+speed*.026
+ }
+}
+
+// Short pitch sweeps through the existing master gain, including mute and pause.
+function squeak(kind){
+ if(!ctx||muted)return
+ const [type,start,end,duration]={
+  robot:['square',245,820,.19],duck:['sine',420,1350,.13],
+  dino:['triangle',230,56,.35],rocket:['sawtooth',98,860,.56],
+  bunny:['sine',1660,430,.27],bear:['triangle',330,610,.39]
+ }[kind]
+ const at=ctx.currentTime
+ for(const delay of [0,duration*.84]){
+  const osc=ctx.createOscillator(),gain=ctx.createGain()
+  osc.type=type
+  osc.frequency.setValueAtTime(start,at+delay)
+  osc.frequency.exponentialRampToValueAtTime(end*(delay?.82:1),at+delay+duration)
+  gain.gain.setValueAtTime(0,at+delay)
+  gain.gain.linearRampToValueAtTime(type==='square'||type==='sawtooth'?.048:.158,at+delay+.025)
+  gain.gain.exponentialRampToValueAtTime(.001,at+delay+duration)
+  osc.connect(gain).connect(master);osc.start(at+delay);osc.stop(at+delay+duration)
  }
 }

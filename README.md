@@ -2,7 +2,7 @@
 
 [Play Alpine Rail](https://victusfate.github.io/alpine-rail/) in a WebGL 2 browser. Hold yellow Power to leave. When the station call plays, let go. Tap the red Brake when it lights up. Station help is on by default and finishes the stop even if you miss the cue. Pause to turn off station help and aim for a manual stop within 15 metres. Earn up to 100 points per stop for accuracy and staying within the speed limit.
 
-At 110 km/h the train bounces off the rails and hops back on. Call the seagull with Bird, watch for the triple splat, or honk to keep the roof clean. The mountain teddy waves when you honk. Pause to turn the music on or off.
+At 110 km/h the train bounces off the rails and hops back on. Tap Bird to meet the gull. Watch for its rainbow streamers, tiny crown or shower cap! Honk before the drop to scare it off. Pause to turn the music on or off.
 
 | Control | Keyboard |
 |---|---|
@@ -13,6 +13,14 @@ At 110 km/h the train bounces off the rails and hops back on. Call the seagull w
 | Brake | S, ↓ or Space |
 | Bird / horn | B / H |
 | Camera / sound / pause | C / M / P |
+
+## Friends along the track
+
+In chase and high views, six visiting toys take turns in shuffled order. Tap a visitor or honk to make it spin. Honk between visits to call another toy. The duck blows bubbles, the wind-up robot dances, the dinosaur bounces the cars, the rocket lifts them, the bunny magician shrinks the train and the teddy sends hearts. These effects leave speed, steering and scoring alone. The toys step aside for jumps, station calls and bird tricks.
+
+## Station practice
+
+Let go of Power when the yellow sign appears. A little train rolls toward the red dot. Once the sign turns red, tap the glowing Brake. With station help off, hold Brake instead. Stars measure the distance to the marker. You get three within 2 m, two within 7 m and one for other valid stops. Points also account for time over the speed limit. The final report shows all three stops with timing feedback and a trip clock. The clock runs from departure to the final stop, includes boarding, excludes pauses and never changes your score.
 
 ## Choose a level
 

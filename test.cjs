@@ -1,11 +1,53 @@
 const fs=require("fs"),vm=require("vm")
-let main=fs.readFileSync("main.js","utf8").split("let draw\n")[0].split("\n").slice(6).join("\n")
-let world=fs.readFileSync("levels.js","utf8").replaceAll("export ","")+"\nlet stops=routes[0].stops"
+let main=fs.readFileSync("main.js","utf8").split("let draw\n")[0].split("\n").filter(l=>!l.startsWith("import ")).join("\n")
+let world=fs.readFileSync("visits.js","utf8").replaceAll("export ","")+"\n"+fs.readFileSync("levels.js","utf8").replaceAll("export ","")+"\nlet stops=routes[0].stops"
 const dom={}
 function fake(){return {style:{},children:[],classList:{toggle(){},remove(){}},setAttribute(){},append(el){this.children.push(el)},click(){this.onclick()}}}
 const storage=new Map()
-const env={localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,String(v))},readTrain:()=>null,sound:{setRoute(){},unlock(){},say(){},effect(){},pause(){},mix(){}},document:{getElementById:id=>dom[id]??=fake(),createElement:fake,addEventListener(){}},window:{addEventListener(){}},Audio:class{async play(){}pause(){}},console}
+const env={localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,String(v))},readTrain:()=>null,sound:{squeak(){},setRoute(){},unlock(){},say(){},effect(){},pause(){},mix(){}},document:{getElementById:id=>dom[id]??=fake(),createElement:fake,addEventListener(){}},window:{addEventListener(){}},Audio:class{async play(){}pause(){}},console}
 vm.runInNewContext(world+'\n'+main+'\n'+`
+const checkDeck=shuffleBag(Object.keys(friends))
+let previous
+for(let round=0;round<12;round++){
+ const seen=new Set()
+ for(let i=0;i<6;i++){
+  const value=checkDeck()
+  if(previous===value||seen.has(value))throw Error('surprise repeated')
+  previous=value;seen.add(value)
+ }
+}
+reset()
+for(let i=0;i<40;i++)update(.125)
+if(!friend?.idle||elapsed!==0)throw Error('parked timer')
+$('horn').click();update(.1)
+if(!friend.boost||v!==0||elapsed!==0)throw Error('honking at a toy')
+const birds=new Set()
+for(let i=0;i<6;i++){
+ call()
+ for(let frame=0;frame<50;frame++)update(.125)
+ birds.add(birdType)
+ if(splat!==(birdType===5?0:birdType+1))throw Error('bird trick')
+}
+if(birds.size!==6||poops!==7||elapsed!==0)throw Error('bird rotation')
+reset()
+drive=true
+for(let i=0;i<20;i++)update(.1)
+if(Math.abs(elapsed-2)>.001||!friend)throw Error('play timer')
+$('leap').click();update(.05)
+if(friend)throw Error('jump priority')
+reset();v=20;s=stops[0].s-205;update(.02)
+if(friend||approach!=='coast'||$('coach').hidden)throw Error('station priority')
+while(approach==='coast')update(.02)
+if(approach!=='red'||$('miniTrain').style.left!=='100%')throw Error('brake marker')
+pedal('brake',true);pedal('brake',false)
+for(let i=0;i<600&&!dwell;i++)update(.05)
+if(report[0].hint!=='Great tap!'||report[0].stars!==3||report[0].points!==100)throw Error('stop feedback')
+for(const [dist,stars,hint] of [[-9,1,'Brake sooner'],[4,2,'Brake later'],[0,3,'Nice braking!']]){
+ reset();s=stops[0].s-dist;update(.02)
+ if(report[0].stars!==stars||report[0].hint!==hint||score!==100-3*Math.abs(dist))throw Error('accuracy feedback')
+}
+console.log('toy visits, gull tricks and stop feedback passed')
+
 for(const fps of [8,30,60]){
  reset()
  v=20
@@ -36,7 +78,7 @@ for (let fps of [12,30,60]){
  reset()
  call()
  for(let i=0;i<4*fps;i++)update(1/fps)
- if(!splat)throw Error('splat')
+ if(!splat&&birdType!==5)throw Error('splat')
  for(let i=0;i<3*fps;i++)update(1/fps)
  call();$('horn').click()
  for(let i=0;i<5*fps;i++)update(1/fps)
@@ -73,6 +115,7 @@ for(current of routes){
    }
    previous=approach
   }
+  if(report.length!==3||elapsed<60||score!==report.reduce((n,r)=>n+r.points,0))throw Error("trip report")
   console.log(current.name,{fps,tap,hops,calls,red,leg})
   if(leg!==3||calls!==3||red!==3||!hops||readRoute()!==current||best(current)===null)throw Error('assisted trip')
  }
